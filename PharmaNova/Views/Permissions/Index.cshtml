@@ -1,0 +1,121 @@
+﻿@model PermissionsViewModel
+@inject IPermissionService Permissions
+
+@{
+    ViewData["Title"] = "Permissions";
+
+    var canEdit = await Permissions.HasAsync("Permissions", "Edit");
+    var locked = Model.IsSystem || !canEdit;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Permissions</h1>
+        <p class="page-subtitle">Choose what each role can do in every menu</p>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" asp-action="Index" class="role-picker">
+            <label for="roleId" class="form-label mb-0">Role</label>
+
+            <select id="roleId"
+                    name="roleId"
+                    class="form-select"
+                    asp-items="Model.Roles">
+            </select>
+        </form>
+    </div>
+</div>
+
+@if (Model.IsSystem)
+{
+    <div class="alert alert-info">
+        The Admin role always has full access and cannot be modified.
+    </div>
+}
+
+<form asp-action="Save" method="post">
+    <input type="hidden" asp-for="RoleId" />
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table data-table permission-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Menu</th>
+                        <th class="text-center">View</th>
+                        <th class="text-center">Add</th>
+                        <th class="text-center">Edit</th>
+                        <th class="text-center">Delete</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5" class="empty-state">
+                                No records found
+                            </td>
+                        </tr>
+                    }
+
+                    @for (var i = 0; i < Model.Items.Count; i++)
+                    {
+                        <tr>
+                            <td class="fw-semibold">
+                                @Model.Items[i].Title
+
+                                <input type="hidden"
+                                       asp-for="Items[i].MenuId" />
+                            </td>
+
+                            <td class="text-center">
+                                <input type="checkbox"
+                                       class="form-check-input perm-view"
+                                       asp-for="Items[i].CanView"
+                                       disabled="@locked" />
+                            </td>
+
+                            <td class="text-center">
+                                <input type="checkbox"
+                                       class="form-check-input perm-action"
+                                       asp-for="Items[i].CanAdd"
+                                       disabled="@locked" />
+                            </td>
+
+                            <td class="text-center">
+                                <input type="checkbox"
+                                       class="form-check-input perm-action"
+                                       asp-for="Items[i].CanEdit"
+                                       disabled="@locked" />
+                            </td>
+
+                            <td class="text-center">
+                                <input type="checkbox"
+                                       class="form-check-input perm-action"
+                                       asp-for="Items[i].CanDelete"
+                                       disabled="@locked" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (!locked)
+        {
+            <div class="card-footer bg-white">
+                <button type="submit" class="btn btn-primary">
+                    Save Permissions
+                </button>
+            </div>
+        }
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/permissions-index.js" asp-append-version="true"></script>
+}

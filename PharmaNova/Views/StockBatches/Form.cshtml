@@ -1,0 +1,94 @@
+﻿@model StockBatchFormViewModel
+@inject ISettingService Settings
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Add Stock Batch" : "Edit Stock Batch";
+    var shop = await Settings.GetAsync();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/picker.css" asp-append-version="true" />
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@ViewData["Title"]</h1>
+    </div>
+</div>
+
+<div class="card form-card">
+    <div class="card-body">
+        <form asp-action="@(isNew ? "Create" : "Edit")" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            <input type="hidden" asp-for="Id" />
+
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="MedicineId" class="form-label"></label>
+                    @if (isNew)
+                    {
+                        <div class="picker" data-picker data-url="@Url.Action("Lookup", "MedicineData")">
+                            <input type="text" class="form-control" placeholder="Type medicine name, generic or barcode" autocomplete="off" value="@Model.MedicineName" autofocus />
+                            <input type="hidden" asp-for="MedicineId" />
+                            <input type="hidden" asp-for="MedicineName" />
+                            <div class="picker-menu" hidden></div>
+                        </div>
+                    }
+                    else
+                    {
+                        <input type="hidden" asp-for="MedicineId" />
+                        <input type="hidden" asp-for="MedicineName" />
+                        <input type="text" class="form-control" value="@Model.MedicineName" readonly />
+                    }
+                    <span asp-validation-for="MedicineId" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="BatchNumber" class="form-label"></label>
+                    <input asp-for="BatchNumber" class="form-control" maxlength="50" autocomplete="off" />
+                    <span asp-validation-for="BatchNumber" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="ExpiryDate" class="form-label"></label>
+                    <input asp-for="ExpiryDate" type="date" class="form-control" />
+                    <span asp-validation-for="ExpiryDate" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="PurchasePrice" class="form-label"></label>
+                    <div class="input-group">
+                        <span class="input-group-text">@shop.CurrencySymbol</span>
+                        <input asp-for="PurchasePrice" type="number" step="0.01" min="0" class="form-control" />
+                    </div>
+                    <span asp-validation-for="PurchasePrice" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    @if (isNew)
+                    {
+                        <label asp-for="Quantity" class="form-label"></label>
+                        <input asp-for="Quantity" type="number" step="1" min="1" class="form-control" />
+                        <span asp-validation-for="Quantity" class="text-danger"></span>
+                    }
+                    else
+                    {
+                        <label class="form-label">Quantity in stock</label>
+                        <input type="text" class="form-control" value="@Model.CurrentQuantity (received @Model.InitialQuantity)" readonly />
+                        <div class="form-text">Quantity cannot be edited. If this batch was never sold, delete it and add it again.</div>
+                    }
+                </div>
+            </div>
+
+            <div class="form-actions mt-4">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/medicine-picker.js" asp-append-version="true"></script>
+}

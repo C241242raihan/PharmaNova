@@ -1,0 +1,46 @@
+﻿@inject IPermissionService Permissions
+@{
+    ViewData["Title"] = "Categories";
+    var canAdd = await Permissions.HasAsync("Categories", "Add");
+    var canEdit = await Permissions.HasAsync("Categories", "Edit");
+    var canDelete = await Permissions.HasAsync("Categories", "Delete");
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Categories</h1>
+        <p class="page-subtitle">Group your medicines into categories</p>
+    </div>
+    @if (canAdd)
+    {
+        <a class="btn btn-primary" asp-action="Create">Add Category</a>
+    }
+</div>
+
+<div class="card pn-grid">
+    <div class="grid-toolbar">
+        <div class="grid-search">
+            <input type="text" id="gridSearch" class="form-control" placeholder="Search categories" autocomplete="off" />
+            <button type="button" id="gridSearchClear" class="btn btn-link grid-search-clear" hidden>Clear</button>
+        </div>
+        <div class="grid-toolbar-actions" id="gridExport"></div>
+    </div>
+    <div id="gridError" class="grid-error" hidden></div>
+    <div id="grid"
+         data-page="categories"
+         data-url="@Url.Action("Categories", "GridData")"
+         data-export-url="@Url.Action("ExportCategories", "GridData")"
+         data-edit-url="@Url.Action("Edit")"
+         data-toggle-url="@Url.Action("Toggle")"
+         data-delete-url="@Url.Action("Delete")"
+         data-can-edit="@(canEdit ? "true" : "false")"
+         data-can-delete="@(canDelete ? "true" : "false")"></div>
+</div>
+
+@section Styles {
+    <partial name="_GridStyles" />
+}
+
+@section Scripts {
+    <partial name="_GridScripts" />
+}

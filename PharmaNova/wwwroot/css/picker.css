@@ -1,0 +1,54 @@
+﻿.picker {
+    position: relative;
+}
+
+.picker-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 1050;
+    max-height: 18rem;
+    margin-top: 0.25rem;
+    overflow-y: auto;
+    background-color: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 0.5rem;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.14);
+}
+
+.picker-item {
+    display: block;
+    width: 100%;
+    padding: 0.55rem 0.85rem;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid #f1f3f5;
+}
+
+    .picker-item:last-child {
+        border-bottom: 0;
+    }
+
+    .picker-item:hover,
+    .picker-item.active {
+        background-color: #eef6f8;
+    }
+
+.picker-name {
+    display: block;
+    font-weight: 600;
+    color: #1f2933;
+}
+
+.picker-sub {
+    display: block;
+    font-size: 0.8rem;
+    color: #6b7280;
+}
+
+.picker-empty {
+    padding: 0.75rem 0.85rem;
+    color: #6b7280;
+}

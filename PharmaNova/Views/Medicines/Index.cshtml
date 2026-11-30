@@ -1,0 +1,50 @@
+﻿@inject IPermissionService Permissions
+@inject ISettingService Settings
+@{
+    ViewData["Title"] = "Medicines";
+    var canAdd = await Permissions.HasAsync("Medicines", "Add");
+    var canEdit = await Permissions.HasAsync("Medicines", "Edit");
+    var canDelete = await Permissions.HasAsync("Medicines", "Delete");
+    var shop = await Settings.GetAsync();
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Medicines</h1>
+        <p class="page-subtitle">Manage your medicine list and prices</p>
+    </div>
+    @if (canAdd)
+    {
+        <a class="btn btn-primary" asp-action="Create">Add Medicine</a>
+    }
+</div>
+
+<div class="card pn-grid">
+    <div class="grid-toolbar">
+        <div class="grid-search">
+            <input type="text" id="gridSearch" class="form-control" placeholder="Search by name, generic, manufacturer or barcode" autocomplete="off" />
+            <button type="button" id="gridSearchClear" class="btn btn-link grid-search-clear" hidden>Clear</button>
+        </div>
+        <div class="grid-toolbar-actions" id="gridExport"></div>
+    </div>
+    <div id="gridError" class="grid-error" hidden></div>
+    <div id="grid"
+         data-page="medicines"
+         data-url="@Url.Action("Medicines", "MedicineData")"
+         data-export-url="@Url.Action("ExportMedicines", "MedicineData")"
+         data-edit-url="@Url.Action("Edit")"
+         data-toggle-url="@Url.Action("Toggle")"
+         data-delete-url="@Url.Action("Delete")"
+         data-currency="@shop.CurrencySymbol"
+         data-can-edit="@(canEdit ? "true" : "false")"
+         data-can-delete="@(canDelete ? "true" : "false")"></div>
+</div>
+
+@section Styles {
+    <partial name="_GridStyles" />
+}
+
+@section Scripts {
+    <partial name="_GridScripts" />
+    <script src="~/js/grid-medicines.js" asp-append-version="true"></script>
+}

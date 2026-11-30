@@ -1,0 +1,44 @@
+﻿@inject IPermissionService Permissions
+@inject ISettingService Settings
+@{
+    ViewData["Title"] = "Sales History";
+    var shop = await Settings.GetAsync();
+    var canSell = await Permissions.HasAsync("Sales", "Add");
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Sales History</h1>
+        <p class="page-subtitle">All completed sales and their invoices</p>
+    </div>
+    @if (canSell)
+    {
+        <a class="btn btn-primary" asp-controller="Sales" asp-action="Index">New Sale</a>
+    }
+</div>
+
+<div class="card pn-grid">
+    <div class="grid-toolbar">
+        <div class="grid-search">
+            <input type="text" id="gridSearch" class="form-control" placeholder="Search invoice, customer, phone, seller or date (yyyy-mm-dd)" autocomplete="off" />
+            <button type="button" id="gridSearchClear" class="btn btn-link grid-search-clear" hidden>Clear</button>
+        </div>
+        <div class="grid-toolbar-actions" id="gridExport"></div>
+    </div>
+    <div id="gridError" class="grid-error" hidden></div>
+    <div id="grid"
+         data-page="sales"
+         data-url="@Url.Action("Sales", "SalesData")"
+         data-export-url="@Url.Action("ExportSales", "SalesData")"
+         data-invoice-url="@Url.Action("Invoice", "Sales")"
+         data-currency="@shop.CurrencySymbol"></div>
+</div>
+
+@section Styles {
+    <partial name="_GridStyles" />
+}
+
+@section Scripts {
+    <partial name="_GridScripts" />
+    <script src="~/js/grid-sales.js" asp-append-version="true"></script>
+}

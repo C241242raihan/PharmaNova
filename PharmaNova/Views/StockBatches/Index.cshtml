@@ -1,0 +1,49 @@
+﻿@inject IPermissionService Permissions
+@inject ISettingService Settings
+@{
+    ViewData["Title"] = "Stock Batches";
+    var canAdd = await Permissions.HasAsync("StockBatches", "Add");
+    var canEdit = await Permissions.HasAsync("StockBatches", "Edit");
+    var canDelete = await Permissions.HasAsync("StockBatches", "Delete");
+    var shop = await Settings.GetAsync();
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Stock Batches</h1>
+        <p class="page-subtitle">Stock by batch with expiry dates</p>
+    </div>
+    @if (canAdd)
+    {
+        <a class="btn btn-primary" asp-action="Create">Add Stock Batch</a>
+    }
+</div>
+
+<div class="card pn-grid">
+    <div class="grid-toolbar">
+        <div class="grid-search">
+            <input type="text" id="gridSearch" class="form-control" placeholder="Search by medicine or batch number" autocomplete="off" />
+            <button type="button" id="gridSearchClear" class="btn btn-link grid-search-clear" hidden>Clear</button>
+        </div>
+        <div class="grid-toolbar-actions" id="gridExport"></div>
+    </div>
+    <div id="gridError" class="grid-error" hidden></div>
+    <div id="grid"
+         data-page="stock"
+         data-url="@Url.Action("StockBatches", "MedicineData")"
+         data-export-url="@Url.Action("ExportStockBatches", "MedicineData")"
+         data-edit-url="@Url.Action("Edit")"
+         data-delete-url="@Url.Action("Delete")"
+         data-currency="@shop.CurrencySymbol"
+         data-can-edit="@(canEdit ? "true" : "false")"
+         data-can-delete="@(canDelete ? "true" : "false")"></div>
+</div>
+
+@section Styles {
+    <partial name="_GridStyles" />
+}
+
+@section Scripts {
+    <partial name="_GridScripts" />
+    <script src="~/js/grid-stock.js" asp-append-version="true"></script>
+}

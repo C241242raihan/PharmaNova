@@ -1,0 +1,236 @@
+﻿@inject IPermissionService Permissions
+@{
+    var access = User.Identity?.IsAuthenticated == true ? await Permissions.GetCurrentAsync() : null;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+
+    var operationCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Sales", "SalesHistory"
+    };
+
+    var masterSetupCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Categories", "MedicineTypes", "Units", "Generics", "Manufacturers", "PaymentMethods"
+    };
+
+    var adminCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Settings", "Roles", "Users", "Permissions"
+    };
+
+    var operationMenus = access?.VisibleMenus.Where(m => operationCodes.Contains(m.Code)).ToList() ?? new();
+    var masterSetupMenus = access?.VisibleMenus.Where(m => masterSetupCodes.Contains(m.Code)).ToList() ?? new();
+    var adminMenus = access?.VisibleMenus.Where(m => adminCodes.Contains(m.Code)).ToList() ?? new();
+    var inventoryMenus = access?.VisibleMenus
+        .Where(m => !operationCodes.Contains(m.Code) && !masterSetupCodes.Contains(m.Code) && !adminCodes.Contains(m.Code))
+        .ToList() ?? new();
+
+    var isMasterSetupActive = masterSetupMenus.Any(m => string.Equals(currentController, m.Controller, StringComparison.OrdinalIgnoreCase));
+    var isAdminActive = adminMenus.Any(m => string.Equals(currentController, m.Controller, StringComparison.OrdinalIgnoreCase));
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>@ViewData["Title"] - PharmaNova</title>
+    <meta name="theme-color" content="#0f4c5c" />
+    <meta name="application-name" content="PharmaNova" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PharmaNova" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="~/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pwa.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/select-search.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    <div class="app-shell">
+        @if (access != null)
+        {
+            <aside class="app-sidebar" id="appSidebar">
+                <a class="sidebar-brand" asp-controller="Home" asp-action="Index">
+                    <span class="sidebar-logo">P</span>
+                    <span>
+                        <span class="sidebar-brand-name">PharmaNova</span>
+                        <span class="sidebar-brand-sub">Pharmacy Management</span>
+                    </span>
+                </a>
+
+                <nav class="sidebar-nav" aria-label="Sidebar navigation">
+                    <div class="sidebar-label">Overview</div>
+
+                    <a class="sidebar-link @(string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
+                       asp-controller="Home" asp-action="Index">
+                        <span class="sidebar-link-icon">H</span>
+                        <span>Home</span>
+                    </a>
+
+                    @if (operationMenus.Count > 0)
+                    {
+                        <div class="sidebar-label mt-3">Counter &amp; Sales</div>
+                        @foreach (var menu in operationMenus)
+                        {
+                            var isActive = string.Equals(currentController, menu.Controller, StringComparison.OrdinalIgnoreCase);
+                            <a class="sidebar-link @(isActive ? "active" : "")"
+                               asp-controller="@menu.Controller" asp-action="@menu.Action">
+                                <span class="sidebar-link-icon">@menu.Title.Substring(0, 1).ToUpper()</span>
+                                <span>@menu.Title</span>
+                            </a>
+                        }
+                    }
+
+                    @if (inventoryMenus.Count > 0)
+                    {
+                        <div class="sidebar-label mt-3">Inventory</div>
+                        @foreach (var menu in inventoryMenus)
+                        {
+                            var isActive = string.Equals(currentController, menu.Controller, StringComparison.OrdinalIgnoreCase);
+                            <a class="sidebar-link @(isActive ? "active" : "")"
+                               asp-controller="@menu.Controller" asp-action="@menu.Action">
+                                <span class="sidebar-link-icon">@menu.Title.Substring(0, 1).ToUpper()</span>
+                                <span>@menu.Title</span>
+                            </a>
+                        }
+                    }
+
+                    @if (masterSetupMenus.Count > 0)
+                    {
+                        <div class="sidebar-divider"></div>
+                        <div class="sidebar-group @(isMasterSetupActive ? "open" : "")" data-group-key="master-setup" data-force-open="@(isMasterSetupActive ? "true" : "false")">
+                            <button type="button"
+                                    class="sidebar-group-toggle"
+                                    data-sidebar-group
+                                    aria-expanded="@(isMasterSetupActive ? "true" : "false")">
+                                <span class="sidebar-group-title">
+                                    <span class="sidebar-link-icon">M</span>
+                                    <span>Master Setup</span>
+                                </span>
+                                <span class="sidebar-group-chevron">&#9662;</span>
+                            </button>
+                            <div class="sidebar-group-items">
+                                @foreach (var menu in masterSetupMenus)
+                                {
+                                    var isActive = string.Equals(currentController, menu.Controller, StringComparison.OrdinalIgnoreCase);
+                                    <a class="sidebar-link sidebar-sublink @(isActive ? "active" : "")"
+                                       asp-controller="@menu.Controller" asp-action="@menu.Action">
+                                        <span class="sidebar-subdot"></span>
+                                        <span>@menu.Title</span>
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @if (adminMenus.Count > 0)
+                    {
+                        <div class="sidebar-group @(isAdminActive ? "open" : "")" data-group-key="administration" data-force-open="@(isAdminActive ? "true" : "false")">
+                            <button type="button"
+                                    class="sidebar-group-toggle"
+                                    data-sidebar-group
+                                    aria-expanded="@(isAdminActive ? "true" : "false")">
+                                <span class="sidebar-group-title">
+                                    <span class="sidebar-link-icon">A</span>
+                                    <span>Administration</span>
+                                </span>
+                                <span class="sidebar-group-chevron">&#9662;</span>
+                            </button>
+                            <div class="sidebar-group-items">
+                                @foreach (var menu in adminMenus)
+                                {
+                                    var isActive = string.Equals(currentController, menu.Controller, StringComparison.OrdinalIgnoreCase);
+                                    <a class="sidebar-link sidebar-sublink @(isActive ? "active" : "")"
+                                       asp-controller="@menu.Controller" asp-action="@menu.Action">
+                                        <span class="sidebar-subdot"></span>
+                                        <span>@menu.Title</span>
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    }
+                </nav>
+
+                <div class="sidebar-user">
+                    <div class="sidebar-user-name">@access.FullName</div>
+                    <div class="sidebar-user-role">@access.RoleName</div>
+                    <button type="button" class="btn btn-sm btn-warning sidebar-install d-none" data-pwa-install>Install app</button>
+                    <div class="sidebar-user-actions">
+                        <a class="btn btn-sm btn-outline-light" asp-controller="Account" asp-action="ChangePassword">Change Password</a>
+                        <form asp-controller="Account" asp-action="Logout" method="post">
+                            <button type="submit" class="btn btn-sm btn-light">Logout</button>
+                        </form>
+                    </div>
+                </div>
+            </aside>
+
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+        }
+
+        <div class="app-content">
+            @if (access != null)
+            {
+                <header class="app-topbar">
+                    <button type="button" class="topbar-toggle" id="sidebarToggle" aria-label="Open menu">&#9776;</button>
+                    <span class="topbar-title">PharmaNova</span>
+                </header>
+            }
+
+            <main role="main" class="app-main">
+                @if (TempData["Success"] is string successMessage)
+                {
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        @successMessage
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
+                @if (TempData["Error"] is string errorMessage)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        @errorMessage
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+
+            <footer class="app-footer">
+                <div class="app-footer-inner">&copy; @DateTime.Now.Year PharmaNova</div>
+            </footer>
+        </div>
+    </div>
+
+    @if (access != null)
+    {
+        <div id="antiForgeryForm" hidden>@Html.AntiForgeryToken()</div>
+    }
+
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmTitle">Please confirm</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="confirmMessage"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmButton">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/select-search.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/pwa.js" asp-append-version="true"></script>
+    <script src="~/js/sidebar.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

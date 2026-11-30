@@ -1,0 +1,52 @@
+﻿@inject IPermissionService Permissions
+@{
+    var menuCode = ViewData["MenuCode"]?.ToString() ?? string.Empty;
+    var plural = ViewData["Plural"]?.ToString() ?? string.Empty;
+    var singular = ViewData["Singular"]?.ToString() ?? string.Empty;
+    var subtitle = ViewData["Subtitle"]?.ToString() ?? string.Empty;
+    var lower = singular.ToLower();
+
+    var canAdd = await Permissions.HasAsync(menuCode, "Add");
+    var canEdit = await Permissions.HasAsync(menuCode, "Edit");
+    var canDelete = await Permissions.HasAsync(menuCode, "Delete");
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@plural</h1>
+        <p class="page-subtitle">@subtitle</p>
+    </div>
+    @if (canAdd)
+    {
+        <a class="btn btn-primary" asp-action="Create">Add @singular</a>
+    }
+</div>
+
+<div class="card pn-grid">
+    <div class="grid-toolbar">
+        <div class="grid-search">
+            <input type="text" id="gridSearch" class="form-control" placeholder="Search @plural.ToLower()" autocomplete="off" />
+            <button type="button" id="gridSearchClear" class="btn btn-link grid-search-clear" hidden>Clear</button>
+        </div>
+        <div class="grid-toolbar-actions" id="gridExport"></div>
+    </div>
+    <div id="gridError" class="grid-error" hidden></div>
+    <div id="grid"
+         data-page="lookup"
+         data-singular="@lower"
+         data-url="@Url.Action(menuCode, "GridData")"
+         data-export-url="@Url.Action("Export" + menuCode, "GridData")"
+         data-edit-url="@Url.Action("Edit")"
+         data-toggle-url="@Url.Action("Toggle")"
+         data-delete-url="@Url.Action("Delete")"
+         data-can-edit="@(canEdit ? "true" : "false")"
+         data-can-delete="@(canDelete ? "true" : "false")"></div>
+</div>
+
+@section Styles {
+    <partial name="_GridStyles" />
+}
+
+@section Scripts {
+    <partial name="_GridScripts" />
+}

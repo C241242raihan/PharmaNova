@@ -1,0 +1,140 @@
+﻿@model PosViewModel
+@inject ISettingService Settings
+@{
+    ViewData["Title"] = "New Sale";
+    var shop = await Settings.GetAsync();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pos.css" asp-append-version="true" />
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">New Sale</h1>
+        <p class="page-subtitle">Search medicines, build the cart and complete the sale</p>
+    </div>
+    <button type="button" id="posClear" class="btn btn-outline-secondary">Clear Cart</button>
+</div>
+
+<div class="pos"
+     id="pos"
+     data-search-url="@Url.Action("Search")"
+     data-complete-url="@Url.Action("Complete")"
+     data-currency="@Model.Currency"
+     data-vat="@Model.VatPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+
+    <div class="pos-main">
+        <div class="card">
+            <div class="card-body pos-search-wrap">
+                <label for="posSearch" class="form-label">Medicine</label>
+                <div class="pos-search">
+                    <input type="text" id="posSearch" class="form-control form-control-lg" placeholder="Scan barcode or type medicine or generic name" autocomplete="off" autofocus />
+                    <div id="posResults" class="pos-results" hidden></div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table data-table pos-cart mb-0">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th class="text-end">Price</th>
+                            <th class="text-center">Quantity</th>
+                            <th class="text-end">Total</th>
+                            <th class="col-actions"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="posCart">
+                        <tr>
+                            <td colspan="5" class="empty-state">The cart is empty</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="pos-side">
+        <div class="card pos-summary">
+            <div class="card-body">
+                <h2 class="pos-heading">Payment</h2>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-12 col-sm-6 col-lg-12 col-xl-6">
+                        <label for="posCustomerName" class="form-label">Customer name</label>
+                        <input type="text" id="posCustomerName" class="form-control" maxlength="100" placeholder="Optional" autocomplete="off" />
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-12 col-xl-6">
+                        <label for="posCustomerPhone" class="form-label">Phone</label>
+                        <input type="text" id="posCustomerPhone" class="form-control" maxlength="20" placeholder="Optional" autocomplete="off" />
+                    </div>
+                </div>
+
+                <dl class="pos-totals">
+                    <div class="pos-total-row">
+                        <dt>Subtotal</dt>
+                        <dd id="posSubTotal">0.00</dd>
+                    </div>
+                    <div class="pos-total-row pos-discount-row">
+                        <dt><label for="posDiscount" class="mb-0">Discount</label></dt>
+                        <dd>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">@Model.Currency</span>
+                                <input type="number" id="posDiscount" class="form-control text-end" min="0" step="0.01" value="0" />
+                            </div>
+                        </dd>
+                    </div>
+                    <div class="pos-total-row">
+                        <dt>VAT (<span id="posVatPercent">@Model.VatPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</span>%)</dt>
+                        <dd id="posVat">0.00</dd>
+                    </div>
+                    <div class="pos-total-row pos-grand">
+                        <dt>Total</dt>
+                        <dd id="posGrand">0.00</dd>
+                    </div>
+                </dl>
+
+                <div class="mb-3">
+                    <label for="posMethod" class="form-label">Payment method</label>
+                    <select id="posMethod" class="form-select" asp-items="Model.PaymentMethods"></select>
+                </div>
+
+                <div id="posDigitalBox"
+                     class="border rounded p-2 mb-3 bg-light"
+                     data-bkash="@shop.BkashNumber"
+                     data-nagad="@shop.NagadNumber"
+                     data-qr="@shop.PaymentQrPath"
+                     hidden>
+                    <div id="posPayInfo" class="mb-2"></div>
+                    <div>
+                        <label for="posPayRef" id="posPayRefLabel" class="form-label small fw-semibold mb-1">Transaction ID (TrxID)</label>
+                        <input type="text" id="posPayRef" class="form-control form-control-sm" maxlength="100" placeholder="Enter TrxID or sender number" autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label for="posPaid" class="form-label">Amount received</label>
+                    <div class="input-group">
+                        <span class="input-group-text">@Model.Currency</span>
+                        <input type="number" id="posPaid" class="form-control text-end" min="0" step="0.01" value="" />
+                        <button type="button" id="posExact" class="btn btn-outline-secondary">Exact</button>
+                    </div>
+                </div>
+
+                <div class="pos-change" id="posChangeBox">
+                    <span id="posChangeLabel">Change</span>
+                    <strong id="posChange">0.00</strong>
+                </div>
+
+                <div id="posError" class="alert alert-danger py-2 mt-3 mb-0" role="alert" hidden></div>
+
+                <button type="button" id="posComplete" class="btn btn-primary btn-lg w-100 mt-3" disabled>Complete Sale</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pos.js" asp-append-version="true"></script>
+}

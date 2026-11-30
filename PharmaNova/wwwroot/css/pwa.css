@@ -1,0 +1,109 @@
+﻿/* PharmaNova PWA styles: offline banner, update toast, install button, safe areas. */
+
+/* ---------- offline / online banner (top of screen) ---------- */
+.pwa-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2000;
+    padding: calc(0.45rem + env(safe-area-inset-top, 0px)) 1rem 0.45rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-align: center;
+    color: #ffffff;
+    transform: translateY(-100%);
+    transition: transform 0.25s ease;
+}
+
+    .pwa-banner.show {
+        transform: translateY(0);
+    }
+
+.pwa-banner-offline {
+    background-color: #b42318;
+}
+
+.pwa-banner-online {
+    background-color: #067647;
+}
+
+/* ---------- update toast (bottom of screen) ---------- */
+.pwa-toast {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: calc(100% - 2rem);
+    max-width: 26rem;
+    padding: 0.85rem 1rem;
+    color: #1f2933;
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-left: 4px solid #0f4c5c;
+    border-radius: 0.6rem;
+    box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.18);
+}
+
+.pwa-toast-text {
+    flex: 1 1 auto;
+    font-size: 0.9rem;
+}
+
+.pwa-toast-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.5rem;
+}
+
+@media (max-width: 575px) {
+    .pwa-toast {
+        right: 0.5rem;
+        left: 0.5rem;
+        width: auto;
+        max-width: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+    }
+
+    .pwa-toast-actions {
+        justify-content: flex-end;
+    }
+}
+
+/* ---------- install button inside the sidebar ---------- */
+.sidebar-install {
+    width: 100%;
+    margin-bottom: 0.5rem;
+}
+
+/* ---------- safe areas for notched phones in standalone mode ---------- */
+@media (max-width: 991px) {
+    .app-topbar {
+        padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
+    }
+
+    .app-sidebar {
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+}
+
+.app-footer {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- standalone window polish ---------- */
+@media (display-mode: standalone) {
+    body {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    a, button {
+        -webkit-touch-callout: none;
+    }
+}

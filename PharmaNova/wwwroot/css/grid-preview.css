@@ -1,0 +1,99 @@
+﻿.preview-body {
+    min-height: 50vh;
+    padding: 1rem 1.25rem;
+}
+
+.preview-body-pdf {
+    padding: 0;
+    background-color: #525659;
+}
+
+.preview-frame {
+    display: block;
+    width: 100%;
+    height: 72vh;
+    border: 0;
+}
+
+.preview-state {
+    padding: 4rem 1rem;
+    text-align: center;
+    color: #6b7280;
+}
+
+.preview-meta {
+    margin-bottom: 1rem;
+}
+
+.preview-shop {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #0f4c5c;
+}
+
+.preview-title {
+    font-weight: 600;
+}
+
+.preview-sub {
+    font-size: 0.8rem;
+    color: #6b7280;
+}
+
+.preview-scroll {
+    max-height: 58vh;
+    overflow: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.375rem;
+}
+
+.preview-table {
+    margin-bottom: 0;
+    font-size: 0.875rem;
+}
+
+    .preview-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 0.55rem 0.75rem;
+        white-space: nowrap;
+        font-weight: 600;
+        color: #ffffff;
+        background-color: #0f4c5c;
+        border-color: #0f4c5c;
+    }
+
+    .preview-table tbody td {
+        padding: 0.45rem 0.75rem;
+        vertical-align: middle;
+    }
+
+    .preview-table tbody tr:nth-child(even) td {
+        background-color: #f4f9fa;
+    }
+
+.preview-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #6b7280;
+}
+
+.preview-footer-note {
+    margin-right: auto;
+    font-size: 0.8rem;
+    color: #6b7280;
+}
+
+.export-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+    .export-group .btn svg {
+        width: 1rem;
+        height: 1rem;
+        vertical-align: -0.15rem;
+    }

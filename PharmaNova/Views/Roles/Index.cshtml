@@ -1,0 +1,97 @@
+﻿@inject IPermissionService Permissions
+@{
+    ViewData["Title"] = "Roles";
+    var canAdd = await Permissions.HasAsync("Roles", "Add");
+    var canEdit = await Permissions.HasAsync("Roles", "Edit");
+    var canDelete = await Permissions.HasAsync("Roles", "Delete");
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Roles</h1>
+        <p class="page-subtitle">Create and manage user roles</p>
+    </div>
+    @if (canAdd)
+    {
+        <a class="btn btn-primary" asp-action="Create">Add Role</a>
+    }
+</div>
+
+<div class="card pn-grid">
+    <div class="grid-toolbar">
+        <div class="grid-search">
+            <input type="text" id="gridSearch" class="form-control" placeholder="Search roles" autocomplete="off" />
+            <button type="button" id="gridSearchClear" class="btn btn-link grid-search-clear" hidden>Clear</button>
+        </div>
+        <div class="grid-toolbar-actions" id="gridExport"></div>
+    </div>
+    <div id="gridError" class="grid-error" hidden></div>
+    <div id="grid"></div>
+</div>
+
+@section Styles {
+    <partial name="_GridStyles" />
+}
+
+@section Scripts {
+    <partial name="_GridScripts" />
+    <script>
+        (function () {
+            var fmt = PharmaGrid.fmt;
+            var actions = [];
+
+            @if (canEdit)
+            {
+                <text>
+                actions.push({ key: 'edit', label: 'Edit', cls: 'btn-outline-primary', href: '@Url.Action("Edit")/__ID__' });
+                actions.push({
+                    key: 'toggle',
+                    label: function (r) { return r.isActive ? 'Disable' : 'Enable'; },
+                    cls: 'btn-outline-warning',
+                    post: '@Url.Action("Toggle")/__ID__',
+                    show: function (r) { return !r.isSystem; },
+                    confirm: function (r) { return r.isActive ? 'Disable this role? Users in this role will not be able to sign in.' : 'Enable this role?'; }
+                });
+                </text>
+            }
+            @if (canDelete)
+            {
+                <text>
+                actions.push({
+                    key: 'delete', label: 'Delete', cls: 'btn-outline-danger',
+                    post: '@Url.Action("Delete")/__ID__',
+                    show: function (r) { return !r.isSystem; },
+                    confirm: function () { return 'Delete this role permanently?'; }
+                });
+                </text>
+            }
+
+            PharmaGrid.create({
+                element: '#grid',
+                url: '@Url.Action("Roles", "GridData")',
+                exportUrl: '@Url.Action("ExportRoles", "GridData")',
+                exportContainer: '#gridExport',
+                searchInput: '#gridSearch',
+                clearButton: '#gridSearchClear',
+                errorBox: '#gridError',
+                initialSort: [{ column: 'roleName', dir: 'asc' }],
+                actionsWidth: 250,
+                actions: actions,
+                columns: [
+                    {
+                        title: 'Role Name', field: 'roleName', minWidth: 170,
+                        formatter: function (cell) {
+                            var d = cell.getRow().getData();
+                            var html = '<span class="fw-semibold">' + PharmaGrid.esc(d.roleName) + '</span>';
+                            if (d.isSystem) { html += ' <span class="badge text-bg-info ms-1">System</span>'; }
+                            return html;
+                        }
+                    },
+                    { title: 'Description', field: 'description', minWidth: 220, formatter: fmt.text },
+                    { title: 'Users', field: 'userCount', width: 100, hozAlign: 'center', headerHozAlign: 'center', cssClass: 'cell-center' },
+                    { title: 'Status', field: 'isActive', width: 110, formatter: fmt.status }
+                ]
+            });
+        })();
+    </script>
+}

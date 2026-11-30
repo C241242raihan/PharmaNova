@@ -1,0 +1,407 @@
+﻿@model PharmaNova.ViewModels.LoginViewModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Login - PharmaNova</title>
+    <meta name="theme-color" content="#0f4c5c" />
+    <meta name="application-name" content="PharmaNova" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PharmaNova" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="~/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/pwa.css" asp-append-version="true" />
+    <style>
+        html {
+            font-size: 15px;
+        }
+
+        body {
+            margin: 0;
+            color: #1f2933;
+            background: linear-gradient(160deg, #0b3a47 0%, #0f4c5c 45%, #1b6b7d 100%);
+            background-attachment: fixed;
+        }
+
+        .bg-shape {
+            position: fixed;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .circle {
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .circle-1 {
+            top: -8rem;
+            left: -6rem;
+            width: 22rem;
+            height: 22rem;
+        }
+
+        .circle-2 {
+            right: -7rem;
+            bottom: -9rem;
+            width: 26rem;
+            height: 26rem;
+        }
+
+        .circle-3 {
+            top: 18%;
+            right: 8%;
+            width: 7rem;
+            height: 7rem;
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .pill {
+            width: 5.5rem;
+            height: 2.25rem;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.22) 50%, rgba(127, 209, 224, 0.35) 50%);
+        }
+
+        .pill-1 {
+            top: 12%;
+            left: 9%;
+            transform: rotate(-30deg);
+        }
+
+        .pill-2 {
+            bottom: 14%;
+            left: 14%;
+            transform: rotate(35deg);
+            width: 4rem;
+            height: 1.7rem;
+        }
+
+        .pill-3 {
+            top: 62%;
+            right: 10%;
+            transform: rotate(-50deg);
+            width: 4.5rem;
+            height: 1.9rem;
+        }
+
+        .login-wrap {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+        }
+
+        .login-card {
+            display: flex;
+            width: 100%;
+            max-width: 52rem;
+            overflow: hidden;
+            background-color: #ffffff;
+            border-radius: 0.9rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+        }
+
+        .login-info {
+            display: flex;
+            flex: 1 1 46%;
+            flex-direction: column;
+            justify-content: center;
+            padding: 2.25rem 2rem;
+            background-color: #e8f4f6;
+            border-right: 1px solid #d3e8ec;
+        }
+
+        .info-art {
+            margin-bottom: 1.25rem;
+            text-align: center;
+        }
+
+            .info-art svg {
+                width: 100%;
+                max-width: 13rem;
+                height: auto;
+            }
+
+        .info-title {
+            margin: 0 0 0.25rem;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #0f4c5c;
+        }
+
+        .info-text {
+            margin: 0 0 1.1rem;
+            font-size: 0.88rem;
+            color: #4b6b73;
+        }
+
+        .info-list {
+            padding: 0;
+            margin: 0;
+            list-style: none;
+        }
+
+            .info-list li {
+                display: flex;
+                align-items: center;
+                gap: 0.65rem;
+                margin-bottom: 0.65rem;
+                font-size: 0.88rem;
+                font-weight: 500;
+                color: #1f3d45;
+            }
+
+        .info-icon {
+            display: inline-flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            width: 1.75rem;
+            height: 1.75rem;
+            color: #ffffff;
+            border-radius: 0.45rem;
+            background-color: #0f4c5c;
+        }
+
+            .info-icon svg {
+                width: 1rem;
+                height: 1rem;
+            }
+
+        .login-form-side {
+            flex: 1 1 54%;
+            padding: 2.25rem 2.25rem 2rem;
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .brand-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.6rem;
+            height: 2.6rem;
+            color: #ffffff;
+            border-radius: 0.65rem;
+            background-color: #0f4c5c;
+        }
+
+            .brand-mark svg {
+                width: 1.45rem;
+                height: 1.45rem;
+            }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1.3rem;
+            font-weight: 700;
+            line-height: 1.1;
+            color: #0f4c5c;
+        }
+
+        .brand-sub {
+            margin: 0;
+            font-size: 0.78rem;
+            color: #6b7280;
+        }
+
+        .signin-title {
+            margin: 0 0 0.2rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .signin-sub {
+            margin: 0 0 1.25rem;
+            font-size: 0.88rem;
+            color: #6b7280;
+        }
+
+        .login-form-side .form-control:focus {
+            border-color: #0f4c5c;
+            box-shadow: 0 0 0 0.2rem rgba(15, 76, 92, 0.15);
+        }
+
+        .password-group {
+            position: relative;
+        }
+
+            .password-group .form-control {
+                padding-right: 4rem;
+            }
+
+        .toggle-password {
+            position: absolute;
+            top: 50%;
+            right: 0.5rem;
+            padding: 0.25rem 0.5rem;
+            font-size: 0.8rem;
+            color: #0f4c5c;
+            cursor: pointer;
+            background: none;
+            border: 0;
+            transform: translateY(-50%);
+        }
+
+        .btn-login {
+            padding: 0.6rem;
+            font-weight: 600;
+            color: #ffffff;
+            background-color: #0f4c5c;
+            border-color: #0f4c5c;
+        }
+
+            .btn-login:hover {
+                color: #ffffff;
+                background-color: #0b3a47;
+                border-color: #0b3a47;
+            }
+
+        .form-check-input:checked {
+            background-color: #0f4c5c;
+            border-color: #0f4c5c;
+        }
+
+        .login-footer {
+            margin-top: 1.25rem;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        @@media (max-width: 767px) {
+            .login-info {
+                display: none;
+            }
+
+            .login-card {
+                max-width: 26rem;
+            }
+
+            .login-form-side {
+                padding: 1.75rem 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-shape circle circle-1"></div>
+    <div class="bg-shape circle circle-2"></div>
+    <div class="bg-shape circle circle-3"></div>
+    <div class="bg-shape pill pill-1"></div>
+    <div class="bg-shape pill pill-2"></div>
+    <div class="bg-shape pill pill-3"></div>
+
+    <div class="login-wrap">
+        <div class="login-card">
+            <div class="login-info">
+                <div class="info-art">
+                    <svg viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <circle cx="110" cy="90" r="72" fill="#cfe7ec" />
+                        <rect x="72" y="44" width="62" height="14" rx="4" fill="#0f4c5c" />
+                        <rect x="76" y="58" width="54" height="84" rx="9" fill="#ffffff" stroke="#0f4c5c" stroke-width="3" />
+                        <rect x="76" y="82" width="54" height="36" fill="#e3f1f4" />
+                        <rect x="99" y="86" width="8" height="28" rx="2" fill="#0f4c5c" />
+                        <rect x="89" y="96" width="28" height="8" rx="2" fill="#0f4c5c" />
+                        <g transform="rotate(-35 160 128)">
+                            <rect x="136" y="116" width="48" height="22" rx="11" fill="#7fd1e0" />
+                            <path d="M160 116 h13 a11 11 0 0 1 11 11 a11 11 0 0 1 -11 11 h-13 z" fill="#0f4c5c" />
+                        </g>
+                        <circle cx="52" cy="118" r="11" fill="#ffffff" stroke="#0f4c5c" stroke-width="3" />
+                        <line x1="45" y1="118" x2="59" y2="118" stroke="#0f4c5c" stroke-width="2.5" />
+                        <circle cx="168" cy="52" r="6" fill="#7fd1e0" />
+                        <circle cx="48" cy="62" r="4" fill="#0f4c5c" opacity="0.5" />
+                    </svg>
+                </div>
+
+                <h2 class="info-title">Manage your pharmacy with ease</h2>
+                <p class="info-text">Everything your team needs, in one secure place.</p>
+
+                <ul class="info-list">
+                    <li>
+                        <span class="info-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                        </span>
+                        Medicine and stock control
+                    </li>
+                    <li>
+                        <span class="info-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M10 18V5M16 18v-7M22 18H2" /></svg>
+                        </span>
+                        Sales and billing
+                    </li>
+                    <li>
+                        <span class="info-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
+                        </span>
+                        Role based secure access
+                    </li>
+                </ul>
+            </div>
+
+            <div class="login-form-side">
+                <div class="brand-row">
+                    <div class="brand-mark">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 4v16M4 12h16" /></svg>
+                    </div>
+                    <div>
+                        <h1 class="brand-title">PharmaNova</h1>
+                        <p class="brand-sub">Pharmacy Management System</p>
+                    </div>
+                </div>
+
+                <h2 class="signin-title">Sign in</h2>
+                <p class="signin-sub">Enter your username and password to continue</p>
+
+                <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Username" class="form-label"></label>
+                        <input asp-for="Username" class="form-control" autocomplete="username" autofocus />
+                        <span asp-validation-for="Username" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <div class="password-group">
+                            <input asp-for="Password" id="passwordInput" class="form-control" autocomplete="current-password" />
+                            <button type="button" class="toggle-password" id="togglePassword">Show</button>
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-login w-100">Sign In</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="login-footer">&copy; @DateTime.Now.Year PharmaNova. All rights reserved.</div>
+    </div>
+
+    <script src="~/js/pwa.js" asp-append-version="true"></script>
+    <script src="~/js/login.js" asp-append-version="true"></script>
+</body>
+</html>

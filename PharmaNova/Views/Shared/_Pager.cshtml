@@ -1,0 +1,29 @@
+﻿@model PagedBase
+
+@if (Model.TotalCount > 0)
+{
+    var start = Math.Max(1, Model.Page - 2);
+    var end = Math.Min(Model.TotalPages, Model.Page + 2);
+
+    <div class="pager-bar">
+        <span class="pager-info">Showing @Model.FirstItem to @Model.LastItem of @Model.TotalCount entries</span>
+
+        @if (Model.TotalPages > 1)
+        {
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-search="@Model.Search">Previous</a>
+                </li>
+                @for (var i = start; i <= end; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-search="@Model.Search">@i</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-search="@Model.Search">Next</a>
+                </li>
+            </ul>
+        }
+    </div>
+}

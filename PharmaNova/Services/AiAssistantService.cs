@@ -1,0 +1,484 @@
+﻿using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using PharmaNova.Data;
+using PharmaNova.ViewModels;
+
+namespace PharmaNova.Services
+{
+    public class AiAssistantService : IAiAssistantService
+    {
+        private const string WorkingModelCacheKey = "Gemini:WorkingModel";
+
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        };
+
+        private readonly ApplicationDbContext _db;
+        private readonly ISettingService _settings;
+        private readonly IConfiguration _configuration;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IMemoryCache _cache;
+        private readonly ILogger<AiAssistantService> _logger;
+
+        public AiAssistantService(
+            ApplicationDbContext db,
+            ISettingService settings,
+            IConfiguration configuration,
+            IHttpClientFactory httpClientFactory,
+            IMemoryCache cache,
+            ILogger<AiAssistantService> logger)
+        {
+            _db = db;
+            _settings = settings;
+            _configuration = configuration;
+            _httpClientFactory = httpClientFactory;
+            _cache = cache;
+            _logger = logger;
+        }
+
+        public bool IsConfigured() => !string.IsNullOrWhiteSpace(GetApiKey());
+
+        public async Task<AiChatResponse> AskAsync(
+            string userMessage,
+            IReadOnlyList<AiChatTurn>? history,
+            string currentUserName,
+            string currentRole,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(userMessage))
+                return new AiChatResponse { Success = false, Error = "Please enter a question or prompt." };
+
+            var apiKey = GetApiKey();
+            if (string.IsNullOrWhiteSpace(apiKey))
+                return new AiChatResponse { Success = false, Error = "Gemini API key is not configured in User Secrets." };
+
+            try
+            {
+                var liveContext = await BuildLivePharmacyContextAsync(currentUserName, currentRole, cancellationToken);
+
+                var systemPrompt =
+                    "You are PharmaNova AI Copilot, an intelligent pharmacy operations and clinical reference assistant " +
+                    "embedded inside the PharmaNova Pharmacy Management System.\n" +
+                    "Rules:\n" +
+                    "1. Answer store metrics, sales, inventory, expiry, reorder, and substitute medicine questions strictly using the LIVE PHARMACY SNAPSHOT below.\n" +
+                    "2. When asked for substitute medicines, match items sharing the same Generic name that currently have ValidStock > 0.\n" +
+                    "3. Respond in the same language the user asks in (English, Bengali, or Banglish), keeping medicine names, batch numbers, and currency symbols exact.\n" +
+                    "4. Keep responses concise, structured with clear bullet points, and actionable.\n" +
+                    "5. If a question involves clinical dosage or patient medical advice, include a brief reminder to verify with a licensed physician or pharmacist.\n\n" +
+                    liveContext;
+
+                var contents = new List<GeminiContent>();
+
+                if (history != null && history.Count > 0)
+                {
+                    foreach (var turn in history.TakeLast(8))
+                    {
+                        if (string.IsNullOrWhiteSpace(turn.Text)) continue;
+                        var role = string.Equals(turn.Role, "model", StringComparison.OrdinalIgnoreCase) ? "model" : "user";
+                        contents.Add(new GeminiContent
+                        {
+                            Role = role,
+                            Parts = new List<GeminiPart> { new() { Text = turn.Text.Trim() } }
+                        });
+                    }
+                }
+
+                contents.Add(new GeminiContent
+                {
+                    Role = "user",
+                    Parts = new List<GeminiPart> { new() { Text = userMessage.Trim() } }
+                });
+
+                var payload = new GeminiRequest
+                {
+                    SystemInstruction = new GeminiContent
+                    {
+                        Parts = new List<GeminiPart> { new() { Text = systemPrompt } }
+                    },
+                    Contents = contents,
+                    GenerationConfig = new GeminiGenerationConfig
+                    {
+                        Temperature = 0.3,
+                        MaxOutputTokens = 1024
+                    }
+                };
+
+                var client = _httpClientFactory.CreateClient();
+                client.Timeout = TimeSpan.FromSeconds(35);
+
+                var modelsToTry = await ResolveAvailableModelsAsync(client, apiKey, cancellationToken);
+                string? lastError = null;
+
+                foreach (var model in modelsToTry)
+                {
+                    var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+                    var jsonBody = JsonSerializer.Serialize(payload, JsonOptions);
+
+                    using var requestMessage = new HttpRequestMessage(HttpMethod.Post, endpoint)
+                    {
+                        Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
+                    };
+
+                    using var response = await client.SendAsync(requestMessage, cancellationToken);
+                    var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                    if (response.StatusCode is HttpStatusCode.NotFound
+                        or HttpStatusCode.TooManyRequests
+                        or HttpStatusCode.ServiceUnavailable
+                        or HttpStatusCode.InternalServerError
+                        or HttpStatusCode.BadGateway
+                        or HttpStatusCode.GatewayTimeout)
+                    {
+                        _logger.LogWarning("Gemini transient/unavailable status ({StatusCode}) on model {Model}", response.StatusCode, model);
+                        lastError = ExtractApiErrorMessage(responseBody)
+                            ?? $"Model '{model}' is temporarily busy ({(int)response.StatusCode}).";
+                        await Task.Delay(300, cancellationToken);
+                        continue;
+                    }
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        var apiMessage = ExtractApiErrorMessage(responseBody);
+                        if (response.StatusCode == HttpStatusCode.BadRequest &&
+                            apiMessage != null &&
+                            !apiMessage.Contains("API key", StringComparison.OrdinalIgnoreCase))
+                        {
+                            lastError = apiMessage;
+                            continue;
+                        }
+
+                        return new AiChatResponse
+                        {
+                            Success = false,
+                            Error = apiMessage ?? $"Gemini service returned status {(int)response.StatusCode}."
+                        };
+                    }
+
+                    var parsed = JsonSerializer.Deserialize<GeminiResponse>(responseBody, JsonOptions);
+                    var replyText = parsed?.Candidates?
+                        .FirstOrDefault()?.Content?.Parts?
+                        .Select(p => p.Text)
+                        .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+
+                    if (string.IsNullOrWhiteSpace(replyText))
+                    {
+                        lastError = "The AI model returned an empty response.";
+                        continue;
+                    }
+
+                    _cache.Set(WorkingModelCacheKey, model, TimeSpan.FromMinutes(30));
+
+                    return new AiChatResponse
+                    {
+                        Success = true,
+                        Reply = replyText.Trim(),
+                        Timestamp = DateTime.Now.ToString("hh:mm tt")
+                    };
+                }
+
+                return new AiChatResponse
+                {
+                    Success = false,
+                    Error = lastError ?? "All Gemini models are temporarily busy. Please try again in a few seconds."
+                };
+            }
+            catch (TaskCanceledException)
+            {
+                return new AiChatResponse { Success = false, Error = "The AI request timed out. Please try again." };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected error while querying Gemini AI Assistant.");
+                return new AiChatResponse { Success = false, Error = "An unexpected error occurred while contacting the AI assistant." };
+            }
+        }
+
+        private async Task<List<string>> ResolveAvailableModelsAsync(
+            HttpClient client,
+            string apiKey,
+            CancellationToken cancellationToken)
+        {
+            var candidates = new List<string>();
+
+            var configuredModel = _configuration["Gemini:Model"];
+            if (!string.IsNullOrWhiteSpace(configuredModel))
+                candidates.Add(configuredModel.Trim());
+
+            if (_cache.TryGetValue(WorkingModelCacheKey, out string? cachedModel) &&
+                !string.IsNullOrWhiteSpace(cachedModel))
+                candidates.Add(cachedModel);
+
+            candidates.Add("gemini-2.5-flash");
+            candidates.Add("gemini-2.5-flash-lite");
+            candidates.Add("gemini-flash-lite-latest");
+            candidates.Add("gemini-flash-latest");
+
+            try
+            {
+                var listUrl = $"https://generativelanguage.googleapis.com/v1beta/models?key={Uri.EscapeDataString(apiKey)}";
+                using var listResponse = await client.GetAsync(listUrl, cancellationToken);
+
+                if (listResponse.IsSuccessStatusCode)
+                {
+                    var listJson = await listResponse.Content.ReadAsStringAsync(cancellationToken);
+                    var modelList = JsonSerializer.Deserialize<GeminiModelListResponse>(listJson, JsonOptions);
+
+                    if (modelList?.Models != null)
+                    {
+                        var supported = modelList.Models
+                            .Where(m => !string.IsNullOrWhiteSpace(m.Name)
+                                        && m.SupportedGenerationMethods != null
+                                        && m.SupportedGenerationMethods.Any(g => string.Equals(g, "generateContent", StringComparison.OrdinalIgnoreCase)))
+                            .Select(m => m.Name!.StartsWith("models/", StringComparison.OrdinalIgnoreCase)
+                                ? m.Name["models/".Length..]
+                                : m.Name!)
+                            .Where(name => name.Contains("gemini", StringComparison.OrdinalIgnoreCase)
+                                           && name.Contains("flash", StringComparison.OrdinalIgnoreCase)
+                                           && !name.Contains("preview", StringComparison.OrdinalIgnoreCase)
+                                           && !name.Contains("exp", StringComparison.OrdinalIgnoreCase)
+                                           && !name.Contains("image", StringComparison.OrdinalIgnoreCase)
+                                           && !name.Contains("tts", StringComparison.OrdinalIgnoreCase))
+                            .ToList();
+
+                        candidates.AddRange(supported);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not fetch dynamic Gemini model list; using default Flash fallback list.");
+            }
+
+            return candidates.Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
+        }
+
+        private static string? ExtractApiErrorMessage(string responseBody)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(responseBody);
+                if (doc.RootElement.TryGetProperty("error", out var errorObj) &&
+                    errorObj.TryGetProperty("message", out var msgProp))
+                {
+                    return msgProp.GetString();
+                }
+            }
+            catch { }
+
+            return null;
+        }
+
+        private string? GetApiKey()
+        {
+            return _configuration["Gemini:ApiKey"]
+                ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        }
+
+        private async Task<string> BuildLivePharmacyContextAsync(
+            string currentUserName,
+            string currentRole,
+            CancellationToken cancellationToken)
+        {
+            var shop = await _settings.GetAsync();
+            var currency = shop.CurrencySymbol;
+
+            var localNow = DateTime.Now;
+            var localToday = localNow.Date;
+            var todayDateOnly = DateOnly.FromDateTime(localToday);
+            var expiryLimitDate = todayDateOnly.AddDays(shop.ExpiryAlertDays);
+
+            var utcTodayStart = DateTime.SpecifyKind(localToday, DateTimeKind.Local).ToUniversalTime();
+            var utcTomorrowStart = DateTime.SpecifyKind(localToday.AddDays(1), DateTimeKind.Local).ToUniversalTime();
+            var utcSevenDaysStart = DateTime.SpecifyKind(localToday.AddDays(-6), DateTimeKind.Local).ToUniversalTime();
+
+            var medicines = await _db.Medicines
+                .AsNoTracking()
+                .Where(m => m.IsActive)
+                .Select(m => new
+                {
+                    m.Id,
+                    m.Name,
+                    m.Strength,
+                    m.SellingPrice,
+                    CategoryName = m.Category != null ? m.Category.Name : "Uncategorized",
+                    GenericName = m.Generic != null ? m.Generic.Name : "N/A",
+                    ManufacturerName = m.Manufacturer != null ? m.Manufacturer.Name : "N/A",
+                    UnitName = m.Unit != null ? m.Unit.Name : "Unit",
+                    ValidStock = m.Batches
+                        .Where(b => b.Quantity > 0 && b.ExpiryDate >= todayDateOnly)
+                        .Sum(b => (int?)b.Quantity) ?? 0,
+                    ValidCostValue = m.Batches
+                        .Where(b => b.Quantity > 0 && b.ExpiryDate >= todayDateOnly)
+                        .Sum(b => (decimal?)(b.Quantity * b.PurchasePrice)) ?? 0m
+                })
+                .OrderBy(m => m.Name)
+                .ToListAsync(cancellationToken);
+
+            var expiryBatches = await _db.StockBatches
+                .AsNoTracking()
+                .Where(b => b.Quantity > 0 && b.Medicine != null && b.Medicine.IsActive && b.ExpiryDate <= expiryLimitDate)
+                .OrderBy(b => b.ExpiryDate)
+                .Select(b => new
+                {
+                    MedicineName = b.Medicine!.Name,
+                    Strength = b.Medicine.Strength,
+                    b.BatchNumber,
+                    b.ExpiryDate,
+                    b.Quantity
+                })
+                .Take(25)
+                .ToListAsync(cancellationToken);
+
+            var recentSales = await _db.Sales
+                .AsNoTracking()
+                .Where(s => s.SaleDate >= utcSevenDaysStart && s.SaleDate < utcTomorrowStart)
+                .Select(s => new
+                {
+                    s.SaleDate,
+                    s.GrandTotal,
+                    PaymentMethod = s.PaymentMethod != null ? s.PaymentMethod.Name : "Cash"
+                })
+                .ToListAsync(cancellationToken);
+
+            var todaySales = recentSales
+                .Where(s => s.SaleDate >= utcTodayStart && s.SaleDate < utcTomorrowStart)
+                .ToList();
+
+            var recentMovements = await _db.StockMovements
+                .AsNoTracking()
+                .OrderByDescending(m => m.CreatedAt)
+                .Select(m => new
+                {
+                    MedicineName = m.Medicine != null ? m.Medicine.Name : "Unknown",
+                    m.MovementType,
+                    m.QuantityChange,
+                    m.BalanceAfter,
+                    m.CreatedAt
+                })
+                .Take(15)
+                .ToListAsync(cancellationToken);
+
+            var sb = new StringBuilder();
+            sb.AppendLine("=== LIVE PHARMACY SNAPSHOT ===");
+            sb.AppendLine($"Timestamp: {localNow:yyyy-MM-dd hh:mm tt}");
+            sb.AppendLine($"User: {currentUserName} ({currentRole})");
+            sb.AppendLine($"Shop: {shop.ShopName} | Currency: {currency} | Low Stock Limit: {shop.LowStockLimit} | Expiry Window: {shop.ExpiryAlertDays}d");
+            sb.AppendLine();
+
+            sb.AppendLine("--- SALES SUMMARY ---");
+            sb.AppendLine($"Today: {currency}{todaySales.Sum(s => s.GrandTotal):N2} ({todaySales.Count} invoice(s))");
+            sb.AppendLine($"Last 7 Days: {currency}{recentSales.Sum(s => s.GrandTotal):N2} ({recentSales.Count} invoice(s))");
+            sb.AppendLine();
+
+            sb.AppendLine("--- INVENTORY & VALUATION ---");
+            sb.AppendLine($"Active Medicines: {medicines.Count} | Total Valid Stock: {medicines.Sum(m => m.ValidStock)}");
+            sb.AppendLine($"Cost Value: {currency}{medicines.Sum(m => m.ValidCostValue):N2} | Retail Value: {currency}{medicines.Sum(m => m.ValidStock * m.SellingPrice):N2}");
+            sb.AppendLine();
+
+            var lowStock = medicines.Where(m => m.ValidStock <= shop.LowStockLimit).OrderBy(m => m.ValidStock).ToList();
+            sb.AppendLine($"--- LOW / OUT OF STOCK ({lowStock.Count}) ---");
+            foreach (var item in lowStock.Take(25))
+            {
+                var label = string.IsNullOrWhiteSpace(item.Strength) ? item.Name : $"{item.Name} {item.Strength}";
+                sb.AppendLine($"- {label} | Generic: {item.GenericName} | Stock: {item.ValidStock} {item.UnitName} | Price: {currency}{item.SellingPrice:N2}");
+            }
+            sb.AppendLine();
+
+            sb.AppendLine($"--- EXPIRED / EXPIRING SOON ({expiryBatches.Count}) ---");
+            foreach (var batch in expiryBatches)
+            {
+                var label = string.IsNullOrWhiteSpace(batch.Strength) ? batch.MedicineName : $"{batch.MedicineName} {batch.Strength}";
+                var daysLeft = batch.ExpiryDate.DayNumber - todayDateOnly.DayNumber;
+                var status = daysLeft < 0 ? $"EXPIRED ({Math.Abs(daysLeft)}d ago)" : $"Expires in {daysLeft}d";
+                sb.AppendLine($"- {label} | Batch: {batch.BatchNumber} | Expiry: {batch.ExpiryDate:yyyy-MM-dd} ({status}) | Qty: {batch.Quantity}");
+            }
+            sb.AppendLine();
+
+            sb.AppendLine("--- ACTIVE MEDICINE CATALOG ---");
+            foreach (var med in medicines.Take(120))
+            {
+                var label = string.IsNullOrWhiteSpace(med.Strength) ? med.Name : $"{med.Name} {med.Strength}";
+                sb.AppendLine($"- {label} | Generic: {med.GenericName} | Maker: {med.ManufacturerName} | Stock: {med.ValidStock} {med.UnitName} | Price: {currency}{med.SellingPrice:N2}");
+            }
+            sb.AppendLine();
+
+            if (recentMovements.Count > 0)
+            {
+                sb.AppendLine("--- RECENT STOCK MOVEMENTS ---");
+                foreach (var mv in recentMovements)
+                    sb.AppendLine($"- {mv.CreatedAt.ToLocalTime():yyyy-MM-dd HH:mm} | {mv.MedicineName} | {mv.MovementType} | {mv.QuantityChange:+#;-#;0} | Bal: {mv.BalanceAfter}");
+            }
+
+            return sb.ToString();
+        }
+
+        private sealed class GeminiModelListResponse
+        {
+            [JsonPropertyName("models")]
+            public List<GeminiModelInfo>? Models { get; set; }
+        }
+
+        private sealed class GeminiModelInfo
+        {
+            [JsonPropertyName("name")]
+            public string? Name { get; set; }
+
+            [JsonPropertyName("supportedGenerationMethods")]
+            public List<string>? SupportedGenerationMethods { get; set; }
+        }
+
+        private sealed class GeminiRequest
+        {
+            [JsonPropertyName("system_instruction")]
+            public GeminiContent? SystemInstruction { get; set; }
+
+            [JsonPropertyName("contents")]
+            public List<GeminiContent> Contents { get; set; } = new();
+
+            [JsonPropertyName("generationConfig")]
+            public GeminiGenerationConfig? GenerationConfig { get; set; }
+        }
+
+        private sealed class GeminiContent
+        {
+            [JsonPropertyName("role")]
+            public string? Role { get; set; }
+
+            [JsonPropertyName("parts")]
+            public List<GeminiPart> Parts { get; set; } = new();
+        }
+
+        private sealed class GeminiPart
+        {
+            [JsonPropertyName("text")]
+            public string? Text { get; set; }
+        }
+
+        private sealed class GeminiGenerationConfig
+        {
+            [JsonPropertyName("temperature")]
+            public double Temperature { get; set; }
+
+            [JsonPropertyName("maxOutputTokens")]
+            public int MaxOutputTokens { get; set; }
+        }
+
+        private sealed class GeminiResponse
+        {
+            [JsonPropertyName("candidates")]
+            public List<GeminiCandidate>? Candidates { get; set; }
+        }
+
+        private sealed class GeminiCandidate
+        {
+            [JsonPropertyName("content")]
+            public GeminiContent? Content { get; set; }
+        }
+    }
+}

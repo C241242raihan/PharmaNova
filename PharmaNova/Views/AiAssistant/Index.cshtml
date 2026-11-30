@@ -1,0 +1,1201 @@
+﻿@model PharmaNova.ViewModels.AiAssistantPageViewModel
+@{
+    ViewData["Title"] = "AI Pharmacy Copilot";
+}
+
+<div class="copilot-studio">
+    <!-- Top Header -->
+    <div class="copilot-header">
+        <div class="copilot-brand">
+            <div class="copilot-emblem" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+                </svg>
+            </div>
+            <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h1 class="copilot-title mb-0">AI Pharmacy Copilot</h1>
+                    <span class="copilot-model-tag">Live DB Intelligence</span>
+                </div>
+                <p class="copilot-subtitle mb-0">@Model.ShopName &middot; Real-time inventory, sales &amp; clinical substitute assistant</p>
+            </div>
+        </div>
+
+        <div class="copilot-header-actions">
+            @if (Model.IsApiKeyConfigured)
+            {
+                <span class="copilot-status copilot-status-online">
+                    <span class="status-dot"></span>
+                    Gemini Connected
+                </span>
+            }
+            else
+            {
+                <span class="copilot-status copilot-status-offline">
+                    <span class="status-dot"></span>
+                    API Key Missing
+                </span>
+            }
+            <button type="button" class="btn copilot-new-btn" id="clearChatBtn" title="Start a fresh conversation">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span>New Chat</span>
+            </button>
+        </div>
+    </div>
+
+    @if (!Model.IsApiKeyConfigured)
+    {
+        <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-3" role="alert">
+            <strong>Setup Required:</strong> Set your Gemini API key via
+            <code>dotnet user-secrets set "Gemini:ApiKey" "YOUR_KEY"</code> and restart the application.
+        </div>
+    }
+
+    <!-- Interactive Live KPI Ribbon (Click any card to ask Copilot) -->
+    <div class="copilot-kpi-grid">
+        <button type="button" class="copilot-kpi-card quick-prompt"
+                data-prompt="Give me a concise executive summary of today's sales, payment breakdown, and last 7 days revenue performance.">
+            <div class="kpi-top">
+                <span class="kpi-label">Today's Sales</span>
+                <span class="kpi-icon kpi-icon-teal">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                        <polyline points="16 7 22 7 22 13" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value">@Model.Currency@Model.TodaySalesAmount.ToString("N2")</div>
+            <div class="kpi-meta">@Model.TodayInvoiceCount invoice(s) &middot; Ask AI &rarr;</div>
+        </button>
+
+        <button type="button" class="copilot-kpi-card quick-prompt"
+                data-prompt="Give me an overview of our active medicine catalog and current total stock cost value versus retail value.">
+            <div class="kpi-top">
+                <span class="kpi-label">Active Catalog</span>
+                <span class="kpi-icon kpi-icon-blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 1 1-7 7z" />
+                        <line x1="8.5" y1="8.5" x2="15.5" y2="15.5" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value">@Model.ActiveMedicines</div>
+            <div class="kpi-meta">Medicines tracked &middot; Ask AI &rarr;</div>
+        </button>
+
+        <button type="button" class="copilot-kpi-card quick-prompt"
+                data-prompt="Which medicines are currently out of stock or running low? Provide a prioritized reorder plan and suggest in-stock generic substitutes where available.">
+            <div class="kpi-top">
+                <span class="kpi-label">Low / Out of Stock</span>
+                <span class="kpi-icon @(Model.LowStockCount > 0 ? "kpi-icon-amber" : "kpi-icon-green")">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        <line x1="12" y1="9" x2="12" y2="13" />
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value @(Model.LowStockCount > 0 ? "text-warning-emphasis" : "text-success")">@Model.LowStockCount</div>
+            <div class="kpi-meta">Reorder advisor &middot; Ask AI &rarr;</div>
+        </button>
+
+        <button type="button" class="copilot-kpi-card quick-prompt"
+                data-prompt="List all expired and expiring-soon batches sorted by urgency with batch numbers, expiry dates, and quantities, and recommend immediate actions.">
+            <div class="kpi-top">
+                <span class="kpi-label">Expiry Alerts</span>
+                <span class="kpi-icon @(Model.ExpiringSoonCount > 0 ? "kpi-icon-red" : "kpi-icon-green")">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value @(Model.ExpiringSoonCount > 0 ? "text-danger" : "text-success")">@Model.ExpiringSoonCount</div>
+            <div class="kpi-meta">Expiry risk audit &middot; Ask AI &rarr;</div>
+        </button>
+    </div>
+
+    <!-- Main Focused AI Workspace -->
+    <div class="copilot-workspace">
+        <div id="chatScrollArea" class="copilot-stream">
+            <!-- Hero Empty State (Auto-hides once conversation starts) -->
+            <div id="copilotWelcome" class="copilot-welcome">
+                <div class="welcome-badge">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+                    </svg>
+                </div>
+                <h2 class="welcome-heading">How can I help manage @Model.ShopName today?</h2>
+                <p class="welcome-sub">
+                    Connected directly to your live PostgreSQL inventory, stock batches, and sales ledger. Ask in English or Bengali.
+                </p>
+
+                <div class="starter-grid">
+                    <button type="button" class="starter-card quick-prompt"
+                            data-prompt="Which medicines are currently out of stock or running low, and what should I reorder first?">
+                        <div class="starter-icon starter-icon-teal">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                                <line x1="3" y1="6" x2="21" y2="6" />
+                                <path d="M16 10a4 4 0 0 1-8 0" />
+                            </svg>
+                        </div>
+                        <div class="starter-body">
+                            <div class="starter-title">Smart Reorder Advisor</div>
+                            <div class="starter-desc">Identify low &amp; zero-stock medicines to restock first</div>
+                        </div>
+                    </button>
+
+                    <button type="button" class="starter-card quick-prompt"
+                            data-prompt="List all expired and expiring-soon batches sorted by urgency with batch numbers and quantities.">
+                        <div class="starter-icon starter-icon-red">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                                <line x1="16" y1="2" x2="16" y2="6" />
+                                <line x1="8" y1="2" x2="8" y2="6" />
+                                <line x1="3" y1="10" x2="21" y2="10" />
+                            </svg>
+                        </div>
+                        <div class="starter-body">
+                            <div class="starter-title">Expiry Risk Audit</div>
+                            <div class="starter-desc">Spot expired &amp; near-expiry batches before loss</div>
+                        </div>
+                    </button>
+
+                    <button type="button" class="starter-card quick-prompt"
+                            data-prompt="For any out-of-stock or low-stock medicines, suggest available in-stock substitute medicines sharing the same generic name.">
+                        <div class="starter-icon starter-icon-indigo">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="17 1 21 5 17 9" />
+                                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                                <polyline points="7 23 3 19 7 15" />
+                                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                            </svg>
+                        </div>
+                        <div class="starter-body">
+                            <div class="starter-title">Generic Substitute Finder</div>
+                            <div class="starter-desc">Find in-stock alternatives with matching generics</div>
+                        </div>
+                    </button>
+
+                    <button type="button" class="starter-card quick-prompt"
+                            data-prompt="Give me a complete summary of today's sales, 7-day revenue trend, and current inventory cost versus retail valuation.">
+                        <div class="starter-icon starter-icon-emerald">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="20" x2="18" y2="10" />
+                                <line x1="12" y1="20" x2="12" y2="4" />
+                                <line x1="6" y1="20" x2="6" y2="14" />
+                            </svg>
+                        </div>
+                        <div class="starter-body">
+                            <div class="starter-title">Sales &amp; Stock Valuation</div>
+                            <div class="starter-desc">Review revenue performance &amp; inventory value</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Conversation Messages Container -->
+            <div id="chatMessages" class="copilot-messages d-none"></div>
+        </div>
+
+        <!-- Bottom Floating Input Dock -->
+        <div class="copilot-dock">
+            <div class="copilot-chips" aria-label="Quick follow-up prompts">
+                <button type="button" class="copilot-chip quick-prompt" data-prompt="Give me today's and last 7 days sales summary.">Sales Summary</button>
+                <button type="button" class="copilot-chip quick-prompt" data-prompt="Which medicines need urgent reordering right now?">Reorder Plan</button>
+                <button type="button" class="copilot-chip quick-prompt" data-prompt="Show all expired and expiring-soon batches.">Expiry Audit</button>
+                <button type="button" class="copilot-chip quick-prompt" data-prompt="Suggest in-stock generic substitutes for any low or out-of-stock medicines.">Generic Substitutes</button>
+                <button type="button" class="copilot-chip quick-prompt" data-prompt="What is our total stock cost value vs retail value?">Stock Valuation</button>
+            </div>
+
+            <form id="aiChatForm" class="copilot-input-box">
+                <textarea id="aiPromptInput"
+                          class="copilot-textarea"
+                          rows="1"
+                          placeholder="Ask anything about stock, expiry dates, sales, or generic substitutes (English or বাংলা)..."></textarea>
+                <button type="submit" class="copilot-send-btn" id="aiSendBtn" aria-label="Send message">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                </button>
+            </form>
+
+            <div class="copilot-dock-footer">
+                <span>Live database snapshot synced per query</span>
+                <span><kbd>Enter</kbd> to send &middot; <kbd>Shift + Enter</kbd> for new line</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .copilot-studio {
+            max-width: 1180px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .copilot-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .copilot-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+
+        .copilot-emblem {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 20px rgba(15, 76, 92, 0.22);
+            flex-shrink: 0;
+        }
+
+        .copilot-title {
+            font-size: 1.38rem;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+        }
+
+        .copilot-model-tag {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #0f4c5c;
+            background: #e6f4f1;
+            border: 1px solid #b8e1da;
+            padding: 0.18rem 0.55rem;
+            border-radius: 999px;
+        }
+
+        .copilot-subtitle {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-top: 0.12rem;
+        }
+
+        .copilot-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .copilot-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.4rem 0.8rem;
+            border-radius: 999px;
+        }
+
+        .copilot-status-online {
+            color: #065f46;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+        }
+
+        .copilot-status-offline {
+            color: #991b1b;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: currentColor;
+            animation: aiPulse 2s infinite;
+        }
+
+        .copilot-new-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #334155;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 0.42rem 0.85rem;
+            transition: all 0.16s ease;
+        }
+
+            .copilot-new-btn:hover {
+                background: #f8fafc;
+                border-color: #0f4c5c;
+                color: #0f4c5c;
+            }
+
+        .copilot-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.85rem;
+        }
+
+        .copilot-kpi-card {
+            text-align: left;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 0.9rem 1.05rem;
+            transition: all 0.18s ease;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+            cursor: pointer;
+        }
+
+            .copilot-kpi-card:hover {
+                border-color: #0d9488;
+                transform: translateY(-2px);
+                box-shadow: 0 8px 20px rgba(15, 76, 92, 0.08);
+            }
+
+        .kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.35rem;
+        }
+
+        .kpi-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .kpi-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .kpi-icon-teal {
+            background: #e6f4f1;
+            color: #0f4c5c;
+        }
+
+        .kpi-icon-blue {
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .kpi-icon-amber {
+            background: #fffbeb;
+            color: #b45309;
+        }
+
+        .kpi-icon-red {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+        .kpi-icon-green {
+            background: #ecfdf5;
+            color: #059669;
+        }
+
+        .kpi-value {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.25;
+        }
+
+        .kpi-meta {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 0.25rem;
+        }
+
+        .copilot-kpi-card:hover .kpi-meta {
+            color: #0f4c5c;
+            font-weight: 500;
+        }
+
+        .copilot-workspace {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 285px);
+            min-height: 500px;
+            max-height: 700px;
+            overflow: hidden;
+        }
+
+        .copilot-stream {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 1.5rem;
+            background: radial-gradient(circle at top right, rgba(13, 148, 136, 0.045), transparent 45%), #f8fafc;
+        }
+
+        .copilot-welcome {
+            max-width: 760px;
+            margin: 1.4rem auto 0.5rem;
+            text-align: center;
+            animation: aiFadeUp 0.28s ease;
+        }
+
+        .welcome-badge {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 1rem;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 12px 26px rgba(15, 76, 92, 0.22);
+        }
+
+        .welcome-heading {
+            font-size: 1.42rem;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.4rem;
+        }
+
+        .welcome-sub {
+            font-size: 0.9rem;
+            color: #64748b;
+            max-width: 540px;
+            margin: 0 auto 1.65rem;
+        }
+
+        .starter-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.85rem;
+            text-align: left;
+        }
+
+        .starter-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.85rem;
+            padding: 1rem;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            transition: all 0.18s ease;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        }
+
+            .starter-card:hover {
+                border-color: #0f4c5c;
+                transform: translateY(-2px);
+                box-shadow: 0 10px 22px rgba(15, 76, 92, 0.09);
+            }
+
+        .starter-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .starter-icon-teal {
+            background: #e6f4f1;
+            color: #0f4c5c;
+        }
+
+        .starter-icon-red {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+        .starter-icon-indigo {
+            background: #eef2ff;
+            color: #4338ca;
+        }
+
+        .starter-icon-emerald {
+            background: #ecfdf5;
+            color: #047857;
+        }
+
+        .starter-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #0f172a;
+            margin-bottom: 0.15rem;
+        }
+
+        .starter-desc {
+            font-size: 0.79rem;
+            color: #64748b;
+            line-height: 1.35;
+        }
+
+        .copilot-messages {
+            max-width: 860px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.1rem;
+        }
+
+        .msg-row {
+            display: flex;
+            gap: 0.75rem;
+            align-items: flex-start;
+            animation: aiFadeUp 0.2s ease;
+        }
+
+        .msg-row-user {
+            justify-content: flex-end;
+        }
+
+        .msg-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+            box-shadow: 0 4px 10px rgba(15, 76, 92, 0.18);
+        }
+
+        .msg-content-wrap {
+            max-width: 82%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .msg-row-user .msg-content-wrap {
+            align-items: flex-end;
+        }
+
+        .msg-bubble {
+            padding: 0.85rem 1.1rem;
+            border-radius: 16px;
+            font-size: 0.93rem;
+            line-height: 1.58;
+            word-wrap: break-word;
+        }
+
+        .msg-bubble-user {
+            background: linear-gradient(135deg, #0f4c5c 0%, #115e6d 100%);
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 14px rgba(15, 76, 92, 0.18);
+        }
+
+        .msg-bubble-assistant {
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-top-left-radius: 4px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .msg-bubble-error {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+            border-top-left-radius: 4px;
+        }
+
+        .ai-md-p {
+            margin: 0 0 0.55rem;
+        }
+
+            .ai-md-p:last-child {
+                margin-bottom: 0;
+            }
+
+        .ai-md-heading {
+            font-weight: 700;
+            color: #0f4c5c;
+            font-size: 0.96rem;
+            margin: 0.65rem 0 0.35rem;
+        }
+
+            .ai-md-heading:first-child {
+                margin-top: 0;
+            }
+
+        .ai-md-list {
+            margin: 0.25rem 0 0.65rem;
+            padding-left: 1.25rem;
+        }
+
+            .ai-md-list:last-child {
+                margin-bottom: 0;
+            }
+
+            .ai-md-list li {
+                margin-bottom: 0.3rem;
+            }
+
+        .ai-inline-code {
+            background: #f1f5f9;
+            color: #0f4c5c;
+            padding: 0.1rem 0.38rem;
+            border-radius: 5px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .msg-footer {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            margin-top: 0.35rem;
+            padding: 0 0.15rem;
+            font-size: 0.73rem;
+            color: #94a3b8;
+        }
+
+        .msg-copy-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 0.74rem;
+            font-weight: 500;
+            padding: 0.15rem 0.45rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+            .msg-copy-btn:hover {
+                background: #e2e8f0;
+                color: #0f172a;
+            }
+
+        .thinking-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            color: #475569;
+            font-size: 0.88rem;
+            font-weight: 500;
+        }
+
+        .thinking-dots {
+            display: inline-flex;
+            gap: 4px;
+        }
+
+            .thinking-dots span {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background: #0d9488;
+                animation: aiBounce 1.2s infinite ease-in-out both;
+            }
+
+                .thinking-dots span:nth-child(2) {
+                    animation-delay: 0.16s;
+                }
+
+                .thinking-dots span:nth-child(3) {
+                    animation-delay: 0.32s;
+                }
+
+        .copilot-dock {
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            padding: 0.85rem 1.25rem 0.8rem;
+        }
+
+        .copilot-chips {
+            max-width: 860px;
+            margin: 0 auto 0.65rem;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+            .copilot-chips::-webkit-scrollbar {
+                display: none;
+            }
+
+        .copilot-chip {
+            white-space: nowrap;
+            font-size: 0.76rem;
+            font-weight: 500;
+            color: #334155;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            padding: 0.28rem 0.72rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+            .copilot-chip:hover {
+                background: #e6f4f1;
+                border-color: #0d9488;
+                color: #0f4c5c;
+            }
+
+        .copilot-input-box {
+            max-width: 860px;
+            margin: 0 auto;
+            display: flex;
+            align-items: flex-end;
+            gap: 0.6rem;
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 0.45rem 0.5rem 0.45rem 0.95rem;
+            transition: all 0.16s ease;
+        }
+
+            .copilot-input-box:focus-within {
+                background: #ffffff;
+                border-color: #0f4c5c;
+                box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.11);
+            }
+
+        .copilot-textarea {
+            flex: 1 1 auto;
+            border: none;
+            background: transparent;
+            outline: none;
+            resize: none;
+            font-size: 0.93rem;
+            line-height: 1.45;
+            color: #0f172a;
+            max-height: 120px;
+            padding: 0.32rem 0;
+        }
+
+            .copilot-textarea::placeholder {
+                color: #94a3b8;
+            }
+
+        .copilot-send-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+
+            .copilot-send-btn:hover:not(:disabled) {
+                filter: brightness(1.08);
+                transform: translateY(-1px);
+            }
+
+            .copilot-send-btn:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+
+        .copilot-dock-footer {
+            max-width: 860px;
+            margin: 0.45rem auto 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            color: #94a3b8;
+        }
+
+            .copilot-dock-footer kbd {
+                background: #f1f5f9;
+                color: #475569;
+                border: 1px solid #e2e8f0;
+                padding: 0.06rem 0.32rem;
+                font-size: 0.69rem;
+                border-radius: 4px;
+            }
+
+        @@keyframes aiPulse {
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.35;
+            }
+        }
+
+        @@keyframes aiBounce {
+            0%, 80%, 100% {
+                transform: scale(0.6);
+                opacity: 0.45;
+            }
+
+            40% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        @@keyframes aiFadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @@media (max-width: 992px) {
+            .copilot-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @@media (max-width: 640px) {
+            .starter-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .copilot-workspace {
+                height: calc(100vh - 240px);
+                min-height: 440px;
+            }
+
+            .msg-content-wrap {
+                max-width: 92%;
+            }
+
+            .copilot-dock-footer {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.2rem;
+            }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        // @@ts-nocheck
+        (function () {
+            'use strict';
+
+            var form = document.getElementById('aiChatForm');
+            var input = document.getElementById('aiPromptInput');
+            var sendBtn = document.getElementById('aiSendBtn');
+            var scrollArea = document.getElementById('chatScrollArea');
+            var welcomeView = document.getElementById('copilotWelcome');
+            var chatBox = document.getElementById('chatMessages');
+            var clearBtn = document.getElementById('clearChatBtn');
+            var quickButtons = document.querySelectorAll('.quick-prompt');
+
+            var history = [];
+            var isSending = false;
+
+            var aiSparkleSvg =
+                '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />' +
+                '</svg>';
+
+            function getToken() {
+                var tokenInput = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]');
+                return tokenInput ? tokenInput.value : '';
+            }
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function formatInline(line) {
+                return line
+                    .replace(/`([^`]+)`/g, '<code class="ai-inline-code">$1</code>')
+                    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+            }
+
+            function formatMarkdown(text) {
+                var safe = escapeHtml(text).replace(/\r\n/g, '\n');
+                var lines = safe.split('\n');
+                var html = [];
+                var inUl = false;
+                var inOl = false;
+
+                function closeLists() {
+                    if (inUl) { html.push('</ul>'); inUl = false; }
+                    if (inOl) { html.push('</ol>'); inOl = false; }
+                }
+
+                for (var i = 0; i < lines.length; i++) {
+                    var trimmed = lines[i].trim();
+
+                    if (!trimmed) {
+                        closeLists();
+                        continue;
+                    }
+
+                    var headingMatch = trimmed.match(/^#{1,3}\s+(.+)$/);
+                    if (headingMatch) {
+                        closeLists();
+                        html.push('<div class="ai-md-heading">' + formatInline(headingMatch[1]) + '</div>');
+                        continue;
+                    }
+
+                    var ulMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+                    if (ulMatch) {
+                        if (inOl) { html.push('</ol>'); inOl = false; }
+                        if (!inUl) { html.push('<ul class="ai-md-list">'); inUl = true; }
+                        html.push('<li>' + formatInline(ulMatch[1]) + '</li>');
+                        continue;
+                    }
+
+                    var olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+                    if (olMatch) {
+                        if (inUl) { html.push('</ul>'); inUl = false; }
+                        if (!inOl) { html.push('<ol class="ai-md-list">'); inOl = true; }
+                        html.push('<li>' + formatInline(olMatch[1]) + '</li>');
+                        continue;
+                    }
+
+                    closeLists();
+                    html.push('<p class="ai-md-p">' + formatInline(trimmed) + '</p>');
+                }
+
+                closeLists();
+                return html.join('');
+            }
+
+            function ensureChatVisible() {
+                if (!welcomeView.classList.contains('d-none')) {
+                    welcomeView.classList.add('d-none');
+                    chatBox.classList.remove('d-none');
+                }
+            }
+
+            function scrollToBottom() {
+                scrollArea.scrollTop = scrollArea.scrollHeight;
+            }
+
+            function autoResizeInput() {
+                input.style.height = 'auto';
+                input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+            }
+
+            function appendMessage(role, text, isError, timestamp) {
+                ensureChatVisible();
+
+                var row = document.createElement('div');
+                row.className = 'msg-row ' + (role === 'user' ? 'msg-row-user' : 'msg-row-assistant');
+
+                if (role !== 'user') {
+                    var avatar = document.createElement('div');
+                    avatar.className = 'msg-avatar';
+                    avatar.innerHTML = aiSparkleSvg;
+                    row.appendChild(avatar);
+                }
+
+                var contentWrap = document.createElement('div');
+                contentWrap.className = 'msg-content-wrap';
+
+                var bubble = document.createElement('div');
+                bubble.className = 'msg-bubble ' + (role === 'user'
+                    ? 'msg-bubble-user'
+                    : (isError ? 'msg-bubble-error' : 'msg-bubble-assistant'));
+
+                if (role === 'user') {
+                    bubble.innerHTML = escapeHtml(text).replace(/\n/g, '<br />');
+                } else {
+                    bubble.innerHTML = formatMarkdown(text);
+                }
+
+                contentWrap.appendChild(bubble);
+
+                if (role !== 'user') {
+                    var footer = document.createElement('div');
+                    footer.className = 'msg-footer';
+
+                    if (timestamp) {
+                        var timeSpan = document.createElement('span');
+                        timeSpan.textContent = timestamp;
+                        footer.appendChild(timeSpan);
+                    }
+
+                    if (!isError) {
+                        var copyBtn = document.createElement('button');
+                        copyBtn.type = 'button';
+                        copyBtn.className = 'msg-copy-btn';
+                        copyBtn.textContent = 'Copy';
+                        copyBtn.addEventListener('click', function () {
+                            if (navigator.clipboard) {
+                                navigator.clipboard.writeText(text).then(function () {
+                                    copyBtn.textContent = 'Copied!';
+                                    setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600);
+                                });
+                            }
+                        });
+                        footer.appendChild(copyBtn);
+                    }
+
+                    contentWrap.appendChild(footer);
+                }
+
+                row.appendChild(contentWrap);
+                chatBox.appendChild(row);
+                scrollToBottom();
+            }
+
+            function appendThinking() {
+                ensureChatVisible();
+
+                var row = document.createElement('div');
+                row.id = 'aiTypingIndicator';
+                row.className = 'msg-row msg-row-assistant';
+                row.innerHTML =
+                    '<div class="msg-avatar">' + aiSparkleSvg + '</div>' +
+                    '<div class="msg-content-wrap">' +
+                    '<div class="msg-bubble msg-bubble-assistant">' +
+                    '<div class="thinking-pill">' +
+                    '<span>Analyzing live pharmacy ledger</span>' +
+                    '<span class="thinking-dots"><span></span><span></span><span></span></span>' +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+
+                chatBox.appendChild(row);
+                scrollToBottom();
+            }
+
+            function removeThinking() {
+                var el = document.getElementById('aiTypingIndicator');
+                if (el) el.remove();
+            }
+
+            async function sendPrompt(promptText) {
+                var trimmed = (promptText || '').trim();
+                if (!trimmed || isSending) return;
+
+                isSending = true;
+                sendBtn.disabled = true;
+                input.value = '';
+                autoResizeInput();
+
+                appendMessage('user', trimmed, false, null);
+                appendThinking();
+
+                try {
+                    var response = await fetch('@Url.Action("Ask", "AiAssistant")', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': getToken()
+                        },
+                        body: JSON.stringify({
+                            message: trimmed,
+                            history: history
+                        })
+                    });
+
+                    removeThinking();
+
+                    if (!response.ok) {
+                        appendMessage('assistant', 'Request failed with status ' + response.status + '.', true, null);
+                        return;
+                    }
+
+                    var data = await response.json();
+                    if (data.success) {
+                        appendMessage('assistant', data.reply, false, data.timestamp);
+                        history.push({ role: 'user', text: trimmed });
+                        history.push({ role: 'model', text: data.reply });
+                    } else {
+                        appendMessage('assistant', data.error || 'Unable to generate a response.', true, data.timestamp);
+                    }
+                } catch (err) {
+                    removeThinking();
+                    appendMessage('assistant', 'Network error while communicating with the server.', true, null);
+                } finally {
+                    isSending = false;
+                    sendBtn.disabled = false;
+                    input.focus();
+                }
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                sendPrompt(input.value);
+            });
+
+            input.addEventListener('input', autoResizeInput);
+
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendPrompt(input.value);
+                }
+            });
+
+            quickButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var prompt = btn.getAttribute('data-prompt');
+                    sendPrompt(prompt);
+                });
+            });
+
+            clearBtn.addEventListener('click', function () {
+                history = [];
+                chatBox.innerHTML = '';
+                chatBox.classList.add('d-none');
+                welcomeView.classList.remove('d-none');
+                input.focus();
+            });
+        })();
+    </script>
+}

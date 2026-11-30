@@ -52,7 +52,8 @@ namespace PharmaNova.Data
                 new Menu { Code = "Settings", Title = "Settings", Controller = "Settings", Action = "Index", SortOrder = 12 },
                 new Menu { Code = "Roles", Title = "Roles", Controller = "Roles", Action = "Index", SortOrder = 13 },
                 new Menu { Code = "Users", Title = "Users", Controller = "Users", Action = "Index", SortOrder = 14 },
-                new Menu { Code = "Permissions", Title = "Permissions", Controller = "Permissions", Action = "Index", SortOrder = 15 }
+                new Menu { Code = "Permissions", Title = "Permissions", Controller = "Permissions", Action = "Index", SortOrder = 15 },
+                new Menu { Code = "AiAssistant", Title = "AI Copilot", Controller = "AiAssistant", Action = "Index", SortOrder = 16 }
             };
 
             var createdMenuCodes = new List<string>();
@@ -204,25 +205,39 @@ namespace PharmaNova.Data
 
         private static async Task GrantCashierDefaultsAsync(ApplicationDbContext db, List<string> createdMenuCodes)
         {
-            if (!createdMenuCodes.Contains("Sales"))
-                return;
-
             var cashier = await db.UserRoles.FirstOrDefaultAsync(r => r.RoleName == "Cashier");
-            var menu = await db.Menus.FirstOrDefaultAsync(m => m.Code == "Sales");
-
-            if (cashier == null || menu == null)
+            if (cashier == null)
                 return;
 
-            if (await db.RolePermissions.AnyAsync(p => p.UserRoleId == cashier.Id && p.MenuId == menu.Id))
-                return;
-
-            db.RolePermissions.Add(new RolePermission
+            if (createdMenuCodes.Contains("Sales"))
             {
-                UserRoleId = cashier.Id,
-                MenuId = menu.Id,
-                CanView = true,
-                CanAdd = true
-            });
+                var salesMenu = await db.Menus.FirstOrDefaultAsync(m => m.Code == "Sales");
+                if (salesMenu != null && !await db.RolePermissions.AnyAsync(p => p.UserRoleId == cashier.Id && p.MenuId == salesMenu.Id))
+                {
+                    db.RolePermissions.Add(new RolePermission
+                    {
+                        UserRoleId = cashier.Id,
+                        MenuId = salesMenu.Id,
+                        CanView = true,
+                        CanAdd = true
+                    });
+                }
+            }
+
+            if (createdMenuCodes.Contains("AiAssistant"))
+            {
+                var aiMenu = await db.Menus.FirstOrDefaultAsync(m => m.Code == "AiAssistant");
+                if (aiMenu != null && !await db.RolePermissions.AnyAsync(p => p.UserRoleId == cashier.Id && p.MenuId == aiMenu.Id))
+                {
+                    db.RolePermissions.Add(new RolePermission
+                    {
+                        UserRoleId = cashier.Id,
+                        MenuId = aiMenu.Id,
+                        CanView = true
+                    });
+                }
+            }
+
             await db.SaveChangesAsync();
         }
 

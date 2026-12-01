@@ -265,14 +265,14 @@
     }
     @if (Model.CanViewMedicines)
     {
-        <a asp-controller="Medicines" asp-action="Index" class="btn btn-outline-secondary bg-white">
-            Medicines
+        <a asp-controller="Medicines" asp-action="Create" class="btn btn-outline-secondary bg-white">
+            + Add Medicine
         </a>
     }
     @if (Model.CanViewStockBatches)
     {
-        <a asp-controller="StockBatches" asp-action="Index" class="btn btn-outline-secondary bg-white">
-            Stock Batches
+        <a asp-controller="StockBatches" asp-action="Create" class="btn btn-outline-secondary bg-white">
+            + Add Stock Batch
         </a>
     }
 </div>
@@ -554,7 +554,7 @@ else
                 </div>
                 @if (Model.CanViewStockBatches && Model.LowStockItems.Any())
                 {
-                    <a asp-controller="StockBatches" asp-action="Index" class="btn btn-sm btn-outline-secondary">Add Stock</a>
+                    <a asp-controller="StockBatches" asp-action="Index" class="btn btn-sm btn-outline-secondary">All Batches</a>
                 }
             </div>
             @if (Model.LowStockItems.Any())
@@ -567,6 +567,7 @@ else
                                 <th>Category</th>
                                 <th class="text-end">Stock</th>
                                 <th>Status</th>
+                                <th class="text-end">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -586,6 +587,13 @@ else
                                         else
                                         {
                                             <span class="badge text-bg-warning">Low Stock</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (Model.CanViewStockBatches)
+                                        {
+                                            <a asp-controller="StockBatches" asp-action="Create" asp-route-medicineId="@item.MedicineId"
+                                               class="btn btn-sm btn-outline-primary">+ Restock</a>
                                         }
                                     </td>
                                 </tr>

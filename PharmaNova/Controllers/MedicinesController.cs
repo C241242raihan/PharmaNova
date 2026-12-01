@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PharmaNova.Data;
 using PharmaNova.Models;
 using PharmaNova.Security;
+using PharmaNova.Services;
 using PharmaNova.ViewModels;
 
 namespace PharmaNova.Controllers
@@ -12,11 +13,16 @@ namespace PharmaNova.Controllers
     public class MedicinesController : Controller
     {
         private readonly ApplicationDbContext _db;
+        private readonly IAiAssistantService _ai;
         private readonly ILogger<MedicinesController> _logger;
 
-        public MedicinesController(ApplicationDbContext db, ILogger<MedicinesController> logger)
+        public MedicinesController(
+            ApplicationDbContext db,
+            IAiAssistantService ai,
+            ILogger<MedicinesController> logger)
         {
             _db = db;
+            _ai = ai;
             _logger = logger;
         }
 
@@ -38,7 +44,7 @@ namespace PharmaNova.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [HasPermission("Medicines", "Add")]
-        public async Task<IActionResult> Create(MedicineFormViewModel model)
+        public async Task<IActionResult> Create(MedicineFormViewModel model, bool saveAndStock = false)
         {
             await ValidateAsync(model, null);
 
@@ -50,6 +56,12 @@ namespace PharmaNova.Controllers
 
                 if (await TrySaveAsync())
                 {
+                    if (saveAndStock)
+                    {
+                        TempData["Success"] = $"{medicine.Name} saved. Now enter its opening stock batch.";
+                        return RedirectToAction("Create", "StockBatches", new { medicineId = medicine.Id });
+                    }
+
                     TempData["Success"] = "Medicine created successfully.";
                     return RedirectToAction(nameof(Index));
                 }
@@ -155,6 +167,102 @@ namespace PharmaNova.Controllers
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AutoFill([FromBody] MedicineAutoFillRequest request, CancellationToken cancellationToken)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.Name))
+                return Json(new { success = false, error = "Please enter the medicine name first." });
+
+            var categories = await _db.Categories.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Name).ToListAsync(cancellationToken);
+            var types = await _db.MedicineTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.Name).ToListAsync(cancellationToken);
+            var units = await _db.Units.AsNoTracking().Where(u => u.IsActive).OrderBy(u => u.Name).ToListAsync(cancellationToken);
+
+            var suggestion = await _ai.SuggestMedicineDetailsAsync(
+                request.Name,
+                request.Strength,
+                categories.Select(c => c.Name).ToList(),
+                types.Select(t => t.Name).ToList(),
+                units.Select(u => u.Name).ToList(),
+                cancellationToken);
+
+            if (!suggestion.Success)
+                return Json(new { success = false, error = suggestion.Error });
+
+            var user = CurrentUsername();
+            int? genericId = null;
+            string? genericText = null;
+
+            if (!string.IsNullOrWhiteSpace(suggestion.GenericName))
+            {
+                var gName = suggestion.GenericName.Trim();
+                var existingGeneric = await _db.Generics.FirstOrDefaultAsync(g => g.Name.ToLower() == gName.ToLower(), cancellationToken);
+                if (existingGeneric == null)
+                {
+                    existingGeneric = new Generic { Name = gName, CreatedBy = string.IsNullOrWhiteSpace(user) ? "ai" : user };
+                    _db.Generics.Add(existingGeneric);
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
+                genericId = existingGeneric.Id;
+                genericText = existingGeneric.Name;
+            }
+
+            int? manufacturerId = null;
+            string? manufacturerText = null;
+
+            if (!string.IsNullOrWhiteSpace(suggestion.ManufacturerName))
+            {
+                var mName = suggestion.ManufacturerName.Trim();
+                var existingMaker = await _db.Manufacturers.FirstOrDefaultAsync(m => m.Name.ToLower() == mName.ToLower(), cancellationToken);
+                if (existingMaker == null)
+                {
+                    existingMaker = new Manufacturer { Name = mName, CreatedBy = string.IsNullOrWhiteSpace(user) ? "ai" : user };
+                    _db.Manufacturers.Add(existingMaker);
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
+                manufacturerId = existingMaker.Id;
+                manufacturerText = existingMaker.Name;
+            }
+
+            var categoryId = MatchLookupId(categories.Select(c => (c.Id, c.Name)), suggestion.CategoryName);
+            var typeId = MatchLookupId(types.Select(t => (t.Id, t.Name)), suggestion.MedicineTypeName);
+            var unitId = MatchLookupId(units.Select(u => (u.Id, u.Name)), suggestion.UnitName);
+
+            return Json(new
+            {
+                success = true,
+                strength = suggestion.Strength,
+                genericId,
+                genericName = genericText,
+                manufacturerId,
+                manufacturerName = manufacturerText,
+                categoryId,
+                medicineTypeId = typeId,
+                unitId,
+                unitsPerStrip = suggestion.UnitsPerStrip,
+                stripsPerBox = suggestion.StripsPerBox
+            });
+        }
+
+        private static int? MatchLookupId(IEnumerable<(int Id, string Name)> items, string? target)
+        {
+            if (string.IsNullOrWhiteSpace(target))
+                return null;
+
+            var clean = target.Trim();
+            var list = items.ToList();
+
+            var exact = list.FirstOrDefault(x => string.Equals(x.Name, clean, StringComparison.OrdinalIgnoreCase));
+            if (exact.Id != 0)
+                return exact.Id;
+
+            var partial = list.FirstOrDefault(x =>
+                x.Name.Contains(clean, StringComparison.OrdinalIgnoreCase) ||
+                clean.Contains(x.Name, StringComparison.OrdinalIgnoreCase));
+
+            return partial.Id != 0 ? partial.Id : null;
         }
 
         private async Task ValidateAsync(MedicineFormViewModel model, Medicine? existing)

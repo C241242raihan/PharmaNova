@@ -31,4 +31,24 @@
         public string? Error { get; set; }
         public string Timestamp { get; set; } = DateTime.Now.ToString("hh:mm tt");
     }
+
+    public class MedicineAutoFillRequest
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Strength { get; set; }
+    }
+
+    public class MedicineAutoFillResult
+    {
+        public bool Success { get; set; }
+        public string? Error { get; set; }
+        public string? Strength { get; set; }
+        public string? GenericName { get; set; }
+        public string? ManufacturerName { get; set; }
+        public string? CategoryName { get; set; }
+        public string? MedicineTypeName { get; set; }
+        public string? UnitName { get; set; }
+        public int UnitsPerStrip { get; set; } = 1;
+        public int StripsPerBox { get; set; } = 1;
+    }
 }

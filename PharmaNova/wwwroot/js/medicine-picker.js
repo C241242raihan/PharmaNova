@@ -1,4 +1,5 @@
-﻿(function (window, document) {
+﻿// @ts-nocheck
+(function (window, document) {
     'use strict';
 
     function esc(value) {
@@ -78,12 +79,6 @@
 
         function search() {
             var term = input.value.trim();
-            if (!term) {
-                items = [];
-                close();
-                return;
-            }
-
             var current = ++requestId;
 
             window.fetch(url + '?term=' + encodeURIComponent(term), {
@@ -106,11 +101,23 @@
                 });
         }
 
+        input.addEventListener('focus', function () {
+            if (!idInput.value) {
+                search();
+            }
+        });
+
+        input.addEventListener('click', function () {
+            if (menu.hidden) {
+                search();
+            }
+        });
+
         input.addEventListener('input', function () {
             idInput.value = '';
             if (nameInput) { nameInput.value = ''; }
             window.clearTimeout(timer);
-            timer = window.setTimeout(search, 250);
+            timer = window.setTimeout(search, 200);
         });
 
         input.addEventListener('keydown', function (event) {

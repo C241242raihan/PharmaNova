@@ -1,9 +1,11 @@
 ﻿@model MedicineFormViewModel
 @inject ISettingService Settings
+@inject IAiAssistantService AiAssistant
 @{
     var isNew = Model.Id == 0;
     ViewData["Title"] = isNew ? "Add Medicine" : "Edit Medicine";
     var shop = await Settings.GetAsync();
+    var aiReady = AiAssistant.IsConfigured();
 }
 
 <div class="page-header">
@@ -14,15 +16,25 @@
 
 <div class="card form-card">
     <div class="card-body">
-        <form asp-action="@(isNew ? "Create" : "Edit")" method="post">
+        <form asp-action="@(isNew ? "Create" : "Edit")" method="post" id="medicineForm">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
             <input type="hidden" asp-for="Id" />
 
             <div class="row g-3">
                 <div class="col-md-8">
                     <label asp-for="Name" class="form-label"></label>
-                    <input asp-for="Name" class="form-control" maxlength="150" autofocus />
+                    <div class="input-group">
+                        <input asp-for="Name" class="form-control" maxlength="150" placeholder="e.g. Monas 10mg, Seclo 20mg, Napa 500mg" autofocus />
+                        @if (aiReady)
+                        {
+                            <button type="button" id="btnAiAutoFill" class="btn btn-outline-primary fw-semibold"
+                                    style="border-color: #0d9488; color: #0f4c5c;">
+                                &#10024; AI Auto-Fill
+                            </button>
+                        }
+                    </div>
                     <span asp-validation-for="Name" class="text-danger"></span>
+                    <div id="aiFillStatus" class="small mt-1" hidden></div>
                 </div>
 
                 <div class="col-md-4">
@@ -109,8 +121,16 @@
                 </div>
             </div>
 
-            <div class="form-actions mt-4">
-                <button type="submit" class="btn btn-primary">Save</button>
+            <div class="form-actions mt-4 d-flex flex-wrap gap-2">
+                @if (isNew)
+                {
+                    <button type="submit" name="saveAndStock" value="true" class="btn btn-primary">Save &amp; Add Stock</button>
+                    <button type="submit" name="saveAndStock" value="false" class="btn btn-outline-primary">Save Only</button>
+                }
+                else
+                {
+                    <button type="submit" class="btn btn-primary">Save</button>
+                }
                 <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
             </div>
         </form>
@@ -119,4 +139,105 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        // @@ts-nocheck
+        (function () {
+            var btn = document.getElementById('btnAiAutoFill');
+            if (!btn) return;
+
+            var nameInput = document.getElementById('Name');
+            var strengthInput = document.getElementById('Strength');
+            var genericSelect = document.getElementById('GenericId');
+            var makerSelect = document.getElementById('ManufacturerId');
+            var categorySelect = document.getElementById('CategoryId');
+            var typeSelect = document.getElementById('MedicineTypeId');
+            var unitSelect = document.getElementById('UnitId');
+            var stripInput = document.getElementById('UnitsPerStrip');
+            var boxInput = document.getElementById('StripsPerBox');
+            var statusBox = document.getElementById('aiFillStatus');
+
+            function showStatus(msg, isError) {
+                if (!statusBox) return;
+                statusBox.hidden = false;
+                statusBox.className = 'small mt-1 ' + (isError ? 'text-danger fw-semibold' : 'text-success fw-semibold');
+                statusBox.textContent = msg;
+            }
+
+            function setSelectValue(selectEl, id, labelText) {
+                if (!selectEl || !id) return;
+                var valStr = String(id);
+                var exists = Array.from(selectEl.options).some(function (o) { return o.value === valStr; });
+                if (!exists && labelText) {
+                    var opt = document.createElement('option');
+                    opt.value = valStr;
+                    opt.text = labelText;
+                    selectEl.appendChild(opt);
+                }
+                selectEl.value = valStr;
+                if (window.jQuery) {
+                    window.jQuery(selectEl).trigger('change');
+                }
+            }
+
+            btn.addEventListener('click', function () {
+                var name = (nameInput.value || '').trim();
+                if (!name) {
+                    showStatus('Please enter a medicine name first (e.g. Monas 10mg).', true);
+                    nameInput.focus();
+                    return;
+                }
+
+                var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+                var originalHtml = btn.innerHTML;
+                btn.disabled = true;
+                btn.textContent = 'Analyzing...';
+                showStatus('Asking Gemini AI for pack size & generic details...', false);
+
+                fetch('@Url.Action("AutoFill", "Medicines")', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'RequestVerificationToken': tokenInput ? tokenInput.value : ''
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        strength: (strengthInput.value || '').trim()
+                    })
+                })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('Request failed');
+                        return r.json();
+                    })
+                    .then(function (data) {
+                        if (!data || !data.success) {
+                            showStatus((data && data.error) || 'Could not auto-fill details.', true);
+                            return;
+                        }
+
+                        if (data.strength && !strengthInput.value.trim()) {
+                            strengthInput.value = data.strength;
+                        }
+                        setSelectValue(genericSelect, data.genericId, data.genericName);
+                        setSelectValue(makerSelect, data.manufacturerId, data.manufacturerName);
+                        setSelectValue(categorySelect, data.categoryId);
+                        setSelectValue(typeSelect, data.medicineTypeId);
+                        setSelectValue(unitSelect, data.unitId);
+
+                        if (stripInput && data.unitsPerStrip) stripInput.value = data.unitsPerStrip;
+                        if (boxInput && data.stripsPerBox) boxInput.value = data.stripsPerBox;
+
+                        showStatus('AI filled details (' + data.unitsPerStrip + '/strip, ' + data.stripsPerBox + ' strips/box). Please review & enter Selling Price.', false);
+                    })
+                    .catch(function () {
+                        showStatus('Network or AI service error. Please try again.', true);
+                    })
+                    .finally(function () {
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                    });
+            });
+        })();
+    </script>
 }

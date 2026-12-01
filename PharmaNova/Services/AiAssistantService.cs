@@ -16,6 +16,7 @@ namespace PharmaNova.Services
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
@@ -109,83 +110,15 @@ namespace PharmaNova.Services
                     }
                 };
 
-                var client = _httpClientFactory.CreateClient();
-                client.Timeout = TimeSpan.FromSeconds(35);
-
-                var modelsToTry = await ResolveAvailableModelsAsync(client, apiKey, cancellationToken);
-                string? lastError = null;
-
-                foreach (var model in modelsToTry)
-                {
-                    var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
-                    var jsonBody = JsonSerializer.Serialize(payload, JsonOptions);
-
-                    using var requestMessage = new HttpRequestMessage(HttpMethod.Post, endpoint)
-                    {
-                        Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
-                    };
-
-                    using var response = await client.SendAsync(requestMessage, cancellationToken);
-                    var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
-
-                    if (response.StatusCode is HttpStatusCode.NotFound
-                        or HttpStatusCode.TooManyRequests
-                        or HttpStatusCode.ServiceUnavailable
-                        or HttpStatusCode.InternalServerError
-                        or HttpStatusCode.BadGateway
-                        or HttpStatusCode.GatewayTimeout)
-                    {
-                        _logger.LogWarning("Gemini transient/unavailable status ({StatusCode}) on model {Model}", response.StatusCode, model);
-                        lastError = ExtractApiErrorMessage(responseBody)
-                            ?? $"Model '{model}' is temporarily busy ({(int)response.StatusCode}).";
-                        await Task.Delay(300, cancellationToken);
-                        continue;
-                    }
-
-                    if (!response.IsSuccessStatusCode)
-                    {
-                        var apiMessage = ExtractApiErrorMessage(responseBody);
-                        if (response.StatusCode == HttpStatusCode.BadRequest &&
-                            apiMessage != null &&
-                            !apiMessage.Contains("API key", StringComparison.OrdinalIgnoreCase))
-                        {
-                            lastError = apiMessage;
-                            continue;
-                        }
-
-                        return new AiChatResponse
-                        {
-                            Success = false,
-                            Error = apiMessage ?? $"Gemini service returned status {(int)response.StatusCode}."
-                        };
-                    }
-
-                    var parsed = JsonSerializer.Deserialize<GeminiResponse>(responseBody, JsonOptions);
-                    var replyText = parsed?.Candidates?
-                        .FirstOrDefault()?.Content?.Parts?
-                        .Select(p => p.Text)
-                        .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
-
-                    if (string.IsNullOrWhiteSpace(replyText))
-                    {
-                        lastError = "The AI model returned an empty response.";
-                        continue;
-                    }
-
-                    _cache.Set(WorkingModelCacheKey, model, TimeSpan.FromMinutes(30));
-
-                    return new AiChatResponse
-                    {
-                        Success = true,
-                        Reply = replyText.Trim(),
-                        Timestamp = DateTime.Now.ToString("hh:mm tt")
-                    };
-                }
+                var (ok, replyText, error) = await SendGeminiRequestAsync(apiKey, payload, cancellationToken);
+                if (!ok)
+                    return new AiChatResponse { Success = false, Error = error };
 
                 return new AiChatResponse
                 {
-                    Success = false,
-                    Error = lastError ?? "All Gemini models are temporarily busy. Please try again in a few seconds."
+                    Success = true,
+                    Reply = replyText!.Trim(),
+                    Timestamp = DateTime.Now.ToString("hh:mm tt")
                 };
             }
             catch (TaskCanceledException)
@@ -197,6 +130,177 @@ namespace PharmaNova.Services
                 _logger.LogError(ex, "Unexpected error while querying Gemini AI Assistant.");
                 return new AiChatResponse { Success = false, Error = "An unexpected error occurred while contacting the AI assistant." };
             }
+        }
+
+        public async Task<MedicineAutoFillResult> SuggestMedicineDetailsAsync(
+            string medicineName,
+            string? strength,
+            IReadOnlyList<string> categories,
+            IReadOnlyList<string> types,
+            IReadOnlyList<string> units,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(medicineName))
+                return new MedicineAutoFillResult { Success = false, Error = "Please enter a medicine name first." };
+
+            var apiKey = GetApiKey();
+            if (string.IsNullOrWhiteSpace(apiKey))
+                return new MedicineAutoFillResult { Success = false, Error = "Gemini API key is not configured." };
+
+            try
+            {
+                var catList = categories.Count > 0 ? string.Join(", ", categories) : "Pain Relief, Antibiotic, Antacid, Cold and Flu, Vitamin and Supplement, Skin Care, Baby Care, Medical Device";
+                var typeList = types.Count > 0 ? string.Join(", ", types) : "Tablet, Capsule, Syrup, Suspension, Injection, Cream, Ointment, Drops, Inhaler, Powder";
+                var unitList = units.Count > 0 ? string.Join(", ", units) : "Piece, Strip, Bottle, Box, Tube, Vial, Sachet, Pack";
+
+                var systemPrompt =
+                    "You are a pharmaceutical catalog specialist for Bangladesh retail pharmacies (DGDA commercial brands like Square, Beximco, Incepta, Renata, Healthcare, Opsonin, Acme, Aristopharma, Eskayef).\n" +
+                    "Given a medicine brand name and optional strength, return ONLY a valid JSON object (no markdown fences, no commentary) with exact keys:\n" +
+                    "{\n" +
+                    "  \"strength\": \"string (e.g. 500 mg, 10 mg, 60 ml; infer standard strength if omitted)\",\n" +
+                    "  \"genericName\": \"string (active ingredient / INN name, e.g. Montelukast, Paracetamol, Omeprazole)\",\n" +
+                    "  \"manufacturerName\": \"string (Bangladeshi manufacturer if known, e.g. Acme Laboratories, Square Pharmaceuticals, Beximco Pharmaceuticals, Incepta Pharmaceuticals; otherwise empty)\",\n" +
+                    "  \"categoryName\": \"string (pick the closest match from: " + catList + ")\",\n" +
+                    "  \"medicineTypeName\": \"string (pick the closest match from: " + typeList + ")\",\n" +
+                    "  \"unitName\": \"string (pick the base retail selling unit from: " + unitList + " — use Piece for Tablet/Capsule, Bottle for Syrup/Suspension/Drops, Tube for Cream/Ointment, Sachet for Powder)\",\n" +
+                    "  \"unitsPerStrip\": integer (standard tablets/capsules per blister strip in Bangladesh, e.g. 10 for Napa/Ace/Seclo, 15 for Monas 10mg, 6 for Azithromycin; use 1 for Syrup/Bottle/Cream/Inhaler),\n" +
+                    "  \"stripsPerBox\": integer (standard strips per commercial box in Bangladesh, e.g. 10 for Napa/Seclo, 2 for Monas 10mg, 3 for Fexo; use 1 if sold per bottle/tube/piece without strips)\n" +
+                    "}";
+
+                var userQuery = string.IsNullOrWhiteSpace(strength)
+                    ? $"Medicine: {medicineName.Trim()}"
+                    : $"Medicine: {medicineName.Trim()} | Strength: {strength.Trim()}";
+
+                var payload = new GeminiRequest
+                {
+                    SystemInstruction = new GeminiContent
+                    {
+                        Parts = new List<GeminiPart> { new() { Text = systemPrompt } }
+                    },
+                    Contents = new List<GeminiContent>
+                    {
+                        new()
+                        {
+                            Role = "user",
+                            Parts = new List<GeminiPart> { new() { Text = userQuery } }
+                        }
+                    },
+                    GenerationConfig = new GeminiGenerationConfig
+                    {
+                        Temperature = 0.1,
+                        MaxOutputTokens = 400,
+                        ResponseMimeType = "application/json"
+                    }
+                };
+
+                var (ok, replyText, error) = await SendGeminiRequestAsync(apiKey, payload, cancellationToken);
+                if (!ok)
+                    return new MedicineAutoFillResult { Success = false, Error = error };
+
+                var cleanJson = StripMarkdownJson(replyText!);
+                var parsed = JsonSerializer.Deserialize<MedicineAutoFillResult>(cleanJson, JsonOptions);
+                if (parsed == null)
+                    return new MedicineAutoFillResult { Success = false, Error = "Could not parse AI response." };
+
+                parsed.Success = true;
+                parsed.UnitsPerStrip = Math.Clamp(parsed.UnitsPerStrip <= 0 ? 1 : parsed.UnitsPerStrip, 1, 1000);
+                parsed.StripsPerBox = Math.Clamp(parsed.StripsPerBox <= 0 ? 1 : parsed.StripsPerBox, 1, 1000);
+                return parsed;
+            }
+            catch (TaskCanceledException)
+            {
+                return new MedicineAutoFillResult { Success = false, Error = "AI request timed out. Please try again." };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to auto-fill medicine details via Gemini.");
+                return new MedicineAutoFillResult { Success = false, Error = "Could not auto-fill medicine details right now." };
+            }
+        }
+
+        private async Task<(bool Ok, string? ReplyText, string? Error)> SendGeminiRequestAsync(
+            string apiKey,
+            GeminiRequest payload,
+            CancellationToken cancellationToken)
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(35);
+
+            var modelsToTry = await ResolveAvailableModelsAsync(client, apiKey, cancellationToken);
+            string? lastError = null;
+
+            foreach (var model in modelsToTry)
+            {
+                var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+                var jsonBody = JsonSerializer.Serialize(payload, JsonOptions);
+
+                using var requestMessage = new HttpRequestMessage(HttpMethod.Post, endpoint)
+                {
+                    Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
+                };
+
+                using var response = await client.SendAsync(requestMessage, cancellationToken);
+                var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                if (response.StatusCode is HttpStatusCode.NotFound
+                    or HttpStatusCode.TooManyRequests
+                    or HttpStatusCode.ServiceUnavailable
+                    or HttpStatusCode.InternalServerError
+                    or HttpStatusCode.BadGateway
+                    or HttpStatusCode.GatewayTimeout)
+                {
+                    _logger.LogWarning("Gemini transient/unavailable status ({StatusCode}) on model {Model}", response.StatusCode, model);
+                    lastError = ExtractApiErrorMessage(responseBody)
+                        ?? $"Model '{model}' is temporarily busy ({(int)response.StatusCode}).";
+                    await Task.Delay(300, cancellationToken);
+                    continue;
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var apiMessage = ExtractApiErrorMessage(responseBody);
+                    if (response.StatusCode == HttpStatusCode.BadRequest &&
+                        apiMessage != null &&
+                        !apiMessage.Contains("API key", StringComparison.OrdinalIgnoreCase))
+                    {
+                        lastError = apiMessage;
+                        continue;
+                    }
+
+                    return (false, null, apiMessage ?? $"Gemini service returned status {(int)response.StatusCode}.");
+                }
+
+                var parsed = JsonSerializer.Deserialize<GeminiResponse>(responseBody, JsonOptions);
+                var replyText = parsed?.Candidates?
+                    .FirstOrDefault()?.Content?.Parts?
+                    .Select(p => p.Text)
+                    .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+
+                if (string.IsNullOrWhiteSpace(replyText))
+                {
+                    lastError = "The AI model returned an empty response.";
+                    continue;
+                }
+
+                _cache.Set(WorkingModelCacheKey, model, TimeSpan.FromMinutes(30));
+                return (true, replyText, null);
+            }
+
+            return (false, null, lastError ?? "All Gemini models are temporarily busy. Please try again in a few seconds.");
+        }
+
+        private static string StripMarkdownJson(string text)
+        {
+            var trimmed = text.Trim();
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                var firstNewLine = trimmed.IndexOf('\n');
+                if (firstNewLine >= 0)
+                    trimmed = trimmed[(firstNewLine + 1)..];
+                if (trimmed.EndsWith("```", StringComparison.Ordinal))
+                    trimmed = trimmed[..^3];
+            }
+            return trimmed.Trim();
         }
 
         private async Task<List<string>> ResolveAvailableModelsAsync(
@@ -467,6 +571,9 @@ namespace PharmaNova.Services
 
             [JsonPropertyName("maxOutputTokens")]
             public int MaxOutputTokens { get; set; }
+
+            [JsonPropertyName("responseMimeType")]
+            public string? ResponseMimeType { get; set; }
         }
 
         private sealed class GeminiResponse

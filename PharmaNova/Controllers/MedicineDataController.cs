@@ -103,19 +103,25 @@ namespace PharmaNova.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden);
 
             var text = (term ?? string.Empty).Trim().ToLower();
-            if (text.Length == 0)
-                return Json(Array.Empty<object>());
-
             var today = DateOnly.FromDateTime(DateTime.Now);
 
-            var rows = await _db.Medicines
+            var query = _db.Medicines
                 .AsNoTracking()
-                .Where(m => m.IsActive && (
+                .Where(m => m.IsActive);
+
+            if (text.Length > 0)
+            {
+                query = query.Where(m =>
                     m.Name.ToLower().Contains(text) ||
+                    (m.Strength != null && m.Strength.ToLower().Contains(text)) ||
                     (m.Barcode != null && m.Barcode.ToLower().Contains(text)) ||
-                    (m.Generic != null && m.Generic.Name.ToLower().Contains(text))))
+                    (m.Generic != null && m.Generic.Name.ToLower().Contains(text)));
+            }
+
+            var rows = await query
                 .OrderBy(m => m.Name)
-                .Take(20)
+                .ThenBy(m => m.Strength)
+                .Take(50)
                 .Select(m => new
                 {
                     id = m.Id,

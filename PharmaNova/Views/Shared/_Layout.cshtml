@@ -27,6 +27,21 @@
 
     var isMasterSetupActive = masterSetupMenus.Any(m => string.Equals(currentController, m.Controller, StringComparison.OrdinalIgnoreCase));
     var isAdminActive = adminMenus.Any(m => string.Equals(currentController, m.Controller, StringComparison.OrdinalIgnoreCase));
+
+    string RenderIcon(string code) => code.ToLowerInvariant() switch
+    {
+        "home" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><polyline points='9 22 9 12 15 12 15 22'/></svg>",
+        "sales" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='9' cy='21' r='1'/><circle cx='20' cy='21' r='1'/><path d='M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6'/></svg>",
+        "saleshistory" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg>",
+        "medicines" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M10.5 20.5l-7-7a4.95 4.95 0 0 1 7-7l7 7a4.95 4.95 0 0 1-7 7z'/><line x1='8.5' y1='8.5' x2='15.5' y2='15.5'/></svg>",
+        "stockbatches" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'/><polyline points='3.27 6.96 12 12.01 20.73 6.96'/><line x1='12' y1='22.08' x2='12' y2='12'/></svg>",
+        "stockhistory" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><polyline points='22 12 18 12 15 21 9 3 6 12 2 12'/></svg>",
+        "aiassistant" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z'/></svg>",
+        "barcodes" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14'/></svg>",
+        "master" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><rect x='3' y='3' width='7' height='7'/><rect x='14' y='3' width='7' height='7'/><rect x='14' y='14' width='7' height='7'/><rect x='3' y='14' width='7' height='7'/></svg>",
+        "admin" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>",
+        _ => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='4'/></svg>"
+    };
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -55,10 +70,14 @@
         {
             <aside class="app-sidebar" id="appSidebar">
                 <a class="sidebar-brand" asp-controller="Home" asp-action="Index">
-                    <span class="sidebar-logo">P</span>
+                    <span class="sidebar-logo">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M12 2v20M2 12h20" stroke-linecap="round" />
+                        </svg>
+                    </span>
                     <span>
                         <span class="sidebar-brand-name">PharmaNova</span>
-                        <span class="sidebar-brand-sub">Pharmacy Management</span>
+                        <span class="sidebar-brand-sub">Pharmacy ERP &amp; POS</span>
                     </span>
                 </a>
 
@@ -67,7 +86,7 @@
 
                     <a class="sidebar-link @(string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
                        asp-controller="Home" asp-action="Index">
-                        <span class="sidebar-link-icon">H</span>
+                        <span class="sidebar-link-icon">@Html.Raw(RenderIcon("home"))</span>
                         <span>Home</span>
                     </a>
 
@@ -79,7 +98,7 @@
                             var isActive = string.Equals(currentController, menu.Controller, StringComparison.OrdinalIgnoreCase);
                             <a class="sidebar-link @(isActive ? "active" : "")"
                                asp-controller="@menu.Controller" asp-action="@menu.Action">
-                                <span class="sidebar-link-icon">@menu.Title.Substring(0, 1).ToUpper()</span>
+                                <span class="sidebar-link-icon">@Html.Raw(RenderIcon(menu.Code))</span>
                                 <span>@menu.Title</span>
                             </a>
                         }
@@ -87,13 +106,13 @@
 
                     @if (inventoryMenus.Count > 0)
                     {
-                        <div class="sidebar-label mt-3">Inventory</div>
+                        <div class="sidebar-label mt-3">Inventory &amp; Tools</div>
                         @foreach (var menu in inventoryMenus)
                         {
                             var isActive = string.Equals(currentController, menu.Controller, StringComparison.OrdinalIgnoreCase);
                             <a class="sidebar-link @(isActive ? "active" : "")"
                                asp-controller="@menu.Controller" asp-action="@menu.Action">
-                                <span class="sidebar-link-icon">@menu.Title.Substring(0, 1).ToUpper()</span>
+                                <span class="sidebar-link-icon">@Html.Raw(RenderIcon(menu.Code))</span>
                                 <span>@menu.Title</span>
                             </a>
                         }
@@ -108,7 +127,7 @@
                                     data-sidebar-group
                                     aria-expanded="@(isMasterSetupActive ? "true" : "false")">
                                 <span class="sidebar-group-title">
-                                    <span class="sidebar-link-icon">M</span>
+                                    <span class="sidebar-link-icon">@Html.Raw(RenderIcon("master"))</span>
                                     <span>Master Setup</span>
                                 </span>
                                 <span class="sidebar-group-chevron">&#9662;</span>
@@ -135,7 +154,7 @@
                                     data-sidebar-group
                                     aria-expanded="@(isAdminActive ? "true" : "false")">
                                 <span class="sidebar-group-title">
-                                    <span class="sidebar-link-icon">A</span>
+                                    <span class="sidebar-link-icon">@Html.Raw(RenderIcon("admin"))</span>
                                     <span>Administration</span>
                                 </span>
                                 <span class="sidebar-group-chevron">&#9662;</span>
@@ -199,7 +218,7 @@
             </main>
 
             <footer class="app-footer">
-                <div class="app-footer-inner">&copy; @DateTime.Now.Year PharmaNova</div>
+                <div class="app-footer-inner">&copy; @DateTime.Now.Year PharmaNova &bull; Pharmacy Management System</div>
             </footer>
         </div>
     </div>

@@ -25,9 +25,47 @@ namespace PharmaNova.Controllers
 
         [HttpGet]
         [HasPermission("StockBatches", "Add")]
-        public IActionResult Create()
+        public async Task<IActionResult> Create(int? medicineId = null)
         {
-            return View("Form", new StockBatchFormViewModel());
+            var model = new StockBatchFormViewModel();
+
+            if (medicineId.HasValue && medicineId.Value > 0)
+            {
+                var med = await _db.Medicines
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(m => m.Id == medicineId.Value && m.IsActive);
+
+                if (med != null)
+                {
+                    model.MedicineId = med.Id;
+                    model.MedicineName = LabelOf(med);
+                }
+            }
+
+            return View("Form", model);
+        }
+
+        [HttpGet]
+        [HasPermission("StockBatches", "Add")]
+        public async Task<IActionResult> PackInfo(int id)
+        {
+            var med = await _db.Medicines
+                .AsNoTracking()
+                .Include(m => m.Unit)
+                .FirstOrDefaultAsync(m => m.Id == id);
+
+            if (med == null)
+                return NotFound();
+
+            return Json(new
+            {
+                id = med.Id,
+                name = LabelOf(med),
+                unitName = med.Unit?.Name ?? "Piece",
+                unitsPerStrip = Math.Max(1, med.UnitsPerStrip),
+                stripsPerBox = Math.Max(1, med.StripsPerBox),
+                sellingPrice = med.SellingPrice
+            });
         }
 
         [HttpPost]
@@ -91,7 +129,7 @@ namespace PharmaNova.Controllers
 
             await _db.SaveChangesAsync();
 
-            TempData["Success"] = "Stock batch added successfully.";
+            TempData["Success"] = $"Stock batch added ({batch.Quantity} base units).";
             return RedirectToAction(nameof(Index));
         }
 

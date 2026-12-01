@@ -53,19 +53,30 @@ namespace PharmaNova.Controllers
         [HasPermission("Sales", "Add")]
         public async Task<IActionResult> Search(string? term)
         {
-            var text = (term ?? string.Empty).Trim().ToLower();
-            if (text.Length == 0)
+            var tokens = (term ?? string.Empty)
+                .Trim()
+                .ToLower()
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            if (tokens.Length == 0)
                 return Json(Array.Empty<object>());
 
             var today = DateOnly.FromDateTime(DateTime.Now);
+            var query = _db.Medicines.AsNoTracking().Where(m => m.IsActive);
 
-            var rows = await _db.Medicines
-                .AsNoTracking()
-                .Where(m => m.IsActive && (
-                    m.Name.ToLower().Contains(text) ||
-                    (m.Barcode != null && m.Barcode.ToLower().Contains(text)) ||
-                    (m.Generic != null && m.Generic.Name.ToLower().Contains(text))))
+            foreach (var tok in tokens)
+            {
+                var t = tok;
+                query = query.Where(m =>
+                    m.Name.ToLower().Contains(t) ||
+                    (m.Strength != null && m.Strength.ToLower().Contains(t)) ||
+                    (m.Barcode != null && m.Barcode.ToLower().Contains(t)) ||
+                    (m.Generic != null && m.Generic.Name.ToLower().Contains(t)));
+            }
+
+            var rows = await query
                 .OrderBy(m => m.Name)
+                .ThenBy(m => m.Strength)
                 .Take(15)
                 .Select(m => new
                 {
@@ -77,6 +88,8 @@ namespace PharmaNova.Controllers
                     unitName = m.Unit != null ? m.Unit.Name : string.Empty,
                     genericName = m.Generic != null ? m.Generic.Name : null,
                     price = m.SellingPrice,
+                    unitsPerStrip = m.UnitsPerStrip,
+                    stripsPerBox = m.StripsPerBox,
                     stock = m.Batches.Where(b => b.ExpiryDate >= today).Sum(b => b.Quantity)
                 })
                 .ToListAsync();

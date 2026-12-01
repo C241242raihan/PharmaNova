@@ -9,6 +9,7 @@
     var maxSale = Model.Last7DaysSales.Any() ? Model.Last7DaysSales.Max(x => x.TotalAmount) : 0m;
     var hasAnyChartSale = maxSale > 0m;
     var progressPercent = Model.CompletedStepsCount * 20;
+    var totalExpiryAlerts = Model.ExpiringSoonCount + Model.ExpiredBatchCount;
 }
 
 <style>
@@ -22,12 +23,22 @@
         border: 1px solid #e5e7eb;
         border-radius: 0.75rem;
         box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        text-decoration: none;
+        color: inherit;
     }
 
     .dash-stat:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(16, 24, 40, 0.08);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(16, 24, 40, 0.09);
+    }
+
+    .dash-stat-clickable {
+        cursor: pointer;
+    }
+
+    .dash-stat-clickable:hover {
+        border-color: #0f4c5c;
     }
 
     .dash-stat-icon {
@@ -50,6 +61,18 @@
     .icon-red { color: #b91c1c; background-color: #fee2e2; }
     .icon-green { color: #15803d; background-color: #dcfce7; }
 
+    .dash-stat-body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .dash-stat-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
     .dash-stat-label {
         font-size: 0.78rem;
         font-weight: 600;
@@ -58,11 +81,19 @@
         color: #6b7280;
     }
 
+    .dash-stat-cta {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #0f4c5c;
+        white-space: nowrap;
+    }
+
     .dash-stat-value {
         font-size: 1.65rem;
         font-weight: 700;
         line-height: 1.15;
         color: #1f2933;
+        margin: 0.15rem 0;
     }
 
     .dash-stat-note {
@@ -208,9 +239,9 @@
     }
 
     .alert-empty {
-        padding: 2rem 1rem;
+        padding: 2.25rem 1rem;
         text-align: center;
-        color: #9ca3af;
+        color: #6b7280;
     }
 
     .alert-empty-icon {
@@ -294,7 +325,7 @@
                 <span class="dash-stat-icon icon-green">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg>
                 </span>
-                <div>
+                <div class="dash-stat-body">
                     <div class="dash-stat-label">My Sales Today</div>
                     <div class="dash-stat-value">@currency @Model.MyTodaySalesAmount.ToString("N2")</div>
                     <div class="dash-stat-note">@Model.MyTodayInvoiceCount invoice(s) by you</div>
@@ -304,12 +335,12 @@
         <div class="col-12 col-sm-6 col-xl-3">
             <div class="dash-stat">
                 <span class="dash-stat-icon icon-teal">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M12 12h.01" /></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5l-7-7a4.95 4.95 0 0 1 7-7l7 7a4.95 4.95 0 0 1-7 7z" /><path d="M8.5 8.5l7 7" /></svg>
                 </span>
-                <div>
-                    <div class="dash-stat-label">Shop Sales Today</div>
-                    <div class="dash-stat-value">@currency @Model.TodaySalesAmount.ToString("N2")</div>
-                    <div class="dash-stat-note">@Model.TodayInvoiceCount total invoice(s)</div>
+                <div class="dash-stat-body">
+                    <div class="dash-stat-label">Active Medicines</div>
+                    <div class="dash-stat-value">@Model.ActiveMedicines</div>
+                    <div class="dash-stat-note">@Model.TotalMedicines total in catalog</div>
                 </div>
             </div>
         </div>
@@ -317,38 +348,48 @@
     else
     {
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="dash-stat">
+            <a asp-controller="Medicines" asp-action="Index" class="dash-stat dash-stat-clickable">
                 <span class="dash-stat-icon icon-teal">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5l-7-7a4.95 4.95 0 0 1 7-7l7 7a4.95 4.95 0 0 1-7 7z" /><path d="M8.5 8.5l7 7" /></svg>
                 </span>
-                <div>
-                    <div class="dash-stat-label">Total Medicines</div>
+                <div class="dash-stat-body">
+                    <div class="dash-stat-top">
+                        <span class="dash-stat-label">Total Medicines</span>
+                        <span class="dash-stat-cta">Catalog &rarr;</span>
+                    </div>
                     <div class="dash-stat-value">@Model.TotalMedicines</div>
                     <div class="dash-stat-note">@Model.ActiveMedicines active in catalog</div>
                 </div>
-            </div>
+            </a>
         </div>
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="dash-stat">
+            <a asp-controller="SalesHistory" asp-action="Index" class="dash-stat dash-stat-clickable">
                 <span class="dash-stat-icon icon-green">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg>
                 </span>
-                <div>
-                    <div class="dash-stat-label">Today's Sales</div>
+                <div class="dash-stat-body">
+                    <div class="dash-stat-top">
+                        <span class="dash-stat-label">Today's Sales</span>
+                        <span class="dash-stat-cta">Invoices &rarr;</span>
+                    </div>
                     <div class="dash-stat-value">@currency @Model.TodaySalesAmount.ToString("N2")</div>
                     <div class="dash-stat-note">@Model.TodayInvoiceCount invoice(s) today</div>
                 </div>
-            </div>
+            </a>
         </div>
     }
 
+    <!-- Clickable Low Stock Card -> Opens Modal -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="dash-stat">
+        <div role="button" tabindex="0" class="dash-stat dash-stat-clickable" data-bs-toggle="modal" data-bs-target="#lowStockModal">
             <span class="dash-stat-icon icon-amber">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
             </span>
-            <div>
-                <div class="dash-stat-label">Low Stock</div>
+            <div class="dash-stat-body">
+                <div class="dash-stat-top">
+                    <span class="dash-stat-label">Low Stock</span>
+                    <span class="dash-stat-cta">Inspect &rarr;</span>
+                </div>
                 <div class="dash-stat-value">@Model.LowStockCount</div>
                 <div class="dash-stat-note">
                     @Model.OutOfStockCount out of stock (limit &le; @Model.LowStockLimit)
@@ -357,14 +398,18 @@
         </div>
     </div>
 
+    <!-- Clickable Expiry Alerts Card -> Opens Modal -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="dash-stat">
+        <div role="button" tabindex="0" class="dash-stat dash-stat-clickable" data-bs-toggle="modal" data-bs-target="#expiryAlertModal">
             <span class="dash-stat-icon icon-red">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
             </span>
-            <div>
-                <div class="dash-stat-label">Expiry Alerts</div>
-                <div class="dash-stat-value">@(Model.ExpiringSoonCount + Model.ExpiredBatchCount)</div>
+            <div class="dash-stat-body">
+                <div class="dash-stat-top">
+                    <span class="dash-stat-label">Expiry Alerts</span>
+                    <span class="dash-stat-cta">Inspect &rarr;</span>
+                </div>
+                <div class="dash-stat-value">@totalExpiryAlerts</div>
                 <div class="dash-stat-note">
                     @Model.ExpiredBatchCount expired, @Model.ExpiringSoonCount within @Model.ExpiryAlertDays days
                 </div>
@@ -380,8 +425,8 @@
             <div class="card dash-card">
                 <div class="card-header">
                     <div>
-                        <h2 class="dash-card-title">Today's Recent Invoices</h2>
-                        <span class="dash-card-sub">Quick receipt lookup and reprint</span>
+                        <h2 class="dash-card-title">My Recent Invoices Today</h2>
+                        <span class="dash-card-sub">Quick receipt lookup and reprint for your counter</span>
                     </div>
                     @if (Model.CanViewSalesHistory)
                     {
@@ -423,7 +468,7 @@
                 else
                 {
                     <div class="alert-empty">
-                        <div>No sales completed yet today</div>
+                        <div>No sales completed by you yet today</div>
                     </div>
                 }
             </div>
@@ -544,142 +589,169 @@ else
     </div>
 }
 
-<div class="row g-3">
-    <div class="col-12 col-xl-6">
-        <div class="card dash-card h-100">
-            <div class="card-header">
+<!-- Modal 1: Low Stock & Out-of-Stock Medicines -->
+<div class="modal fade" id="lowStockModal" tabindex="-1" aria-labelledby="lowStockModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
                 <div>
-                    <h2 class="dash-card-title">Low Stock Alerts</h2>
-                    <span class="dash-card-sub">At or below @Model.LowStockLimit units</span>
+                    <h5 class="modal-title fw-bold" id="lowStockModalTitle">Low Stock &amp; Out-of-Stock Medicines</h5>
+                    <div class="small text-muted">Medicines at or below @Model.LowStockLimit base units</div>
                 </div>
-                @if (Model.CanViewStockBatches && Model.LowStockItems.Any())
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                @if (Model.LowStockItems.Any())
                 {
-                    <a asp-controller="StockBatches" asp-action="Index" class="btn btn-sm btn-outline-secondary">All Batches</a>
+                    <div class="table-responsive">
+                        <table class="table alert-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th>Category</th>
+                                    <th class="text-end">Current Stock</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.LowStockItems)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@item.MedicineName</td>
+                                        <td>@item.CategoryName</td>
+                                        <td class="text-end fw-semibold">@item.CurrentStock @item.UnitName</td>
+                                        <td>
+                                            @if (item.CurrentStock == 0)
+                                            {
+                                                <span class="badge text-bg-danger">Out of Stock</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge text-bg-warning">Low Stock</span>
+                                            }
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            @if (Model.CanViewMedicines)
+                                            {
+                                                <a asp-controller="Medicines" asp-action="Edit" asp-route-id="@item.MedicineId"
+                                                   class="btn btn-sm btn-outline-secondary me-1">Edit</a>
+                                            }
+                                            @if (Model.CanViewStockBatches)
+                                            {
+                                                <a asp-controller="StockBatches" asp-action="Create" asp-route-medicineId="@item.MedicineId"
+                                                   class="btn btn-sm btn-primary">+ Restock</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert-empty">
+                        <span class="alert-empty-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+                        </span>
+                        <div>All active medicines have healthy stock</div>
+                    </div>
                 }
             </div>
-            @if (Model.LowStockItems.Any())
-            {
-                <div class="table-responsive">
-                    <table class="table alert-table mb-0">
-                        <thead>
-                            <tr>
-                                <th>Medicine</th>
-                                <th>Category</th>
-                                <th class="text-end">Stock</th>
-                                <th>Status</th>
-                                <th class="text-end">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in Model.LowStockItems)
-                            {
-                                <tr>
-                                    <td class="fw-semibold">@item.MedicineName</td>
-                                    <td>@item.CategoryName</td>
-                                    <td class="text-end fw-semibold">
-                                        @item.CurrentStock @item.UnitName
-                                    </td>
-                                    <td>
-                                        @if (item.CurrentStock == 0)
-                                        {
-                                            <span class="badge text-bg-danger">Out of Stock</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge text-bg-warning">Low Stock</span>
-                                        }
-                                    </td>
-                                    <td class="text-end">
-                                        @if (Model.CanViewStockBatches)
-                                        {
-                                            <a asp-controller="StockBatches" asp-action="Create" asp-route-medicineId="@item.MedicineId"
-                                               class="btn btn-sm btn-outline-primary">+ Restock</a>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-            else
-            {
-                <div class="alert-empty">
-                    <span class="alert-empty-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
-                    </span>
-                    <div>All active medicines have healthy stock</div>
-                </div>
-            }
+            <div class="modal-footer">
+                @if (Model.CanViewStockBatches)
+                {
+                    <a asp-controller="StockBatches" asp-action="Index" class="btn btn-outline-secondary">Open Stock Batches</a>
+                }
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
         </div>
     </div>
+</div>
 
-    <div class="col-12 col-xl-6">
-        <div class="card dash-card h-100">
-            <div class="card-header">
+<!-- Modal 2: Expiring Soon & Expired Batches -->
+<div class="modal fade" id="expiryAlertModal" tabindex="-1" aria-labelledby="expiryAlertModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
                 <div>
-                    <h2 class="dash-card-title">Expiring Soon &amp; Expired</h2>
-                    <span class="dash-card-sub">Within @Model.ExpiryAlertDays days</span>
+                    <h5 class="modal-title fw-bold" id="expiryAlertModalTitle">Expiring Soon &amp; Expired Batches</h5>
+                    <div class="small text-muted">Batches expiring within @Model.ExpiryAlertDays days</div>
                 </div>
-                @if (Model.CanViewStockBatches && Model.ExpiringItems.Any())
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                @if (Model.ExpiringItems.Any())
                 {
-                    <a asp-controller="StockBatches" asp-action="Index" class="btn btn-sm btn-outline-secondary">Manage Batches</a>
+                    <div class="table-responsive">
+                        <table class="table alert-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th>Batch</th>
+                                    <th>Expiry Date</th>
+                                    <th class="text-end">Qty</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var batch in Model.ExpiringItems)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@batch.MedicineName</td>
+                                        <td><span class="badge text-bg-light border">@batch.BatchNumber</span></td>
+                                        <td>@batch.ExpiryDate.ToString("dd MMM yyyy")</td>
+                                        <td class="text-end fw-semibold">@batch.Quantity</td>
+                                        <td>
+                                            @if (batch.DaysLeft < 0)
+                                            {
+                                                <span class="badge text-bg-danger">Expired</span>
+                                            }
+                                            else if (batch.DaysLeft == 0)
+                                            {
+                                                <span class="badge text-bg-danger">Today</span>
+                                            }
+                                            else if (batch.DaysLeft <= 30)
+                                            {
+                                                <span class="badge text-bg-warning">@batch.DaysLeft d left</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge text-bg-info">@batch.DaysLeft d left</span>
+                                            }
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            @if (Model.CanViewStockBatches)
+                                            {
+                                                <a asp-controller="StockBatches" asp-action="Edit" asp-route-id="@batch.BatchId"
+                                                   class="btn btn-sm btn-outline-primary">Manage Batch</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert-empty">
+                        <span class="alert-empty-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+                        </span>
+                        <div>No batches expiring within @Model.ExpiryAlertDays days</div>
+                    </div>
                 }
             </div>
-            @if (Model.ExpiringItems.Any())
-            {
-                <div class="table-responsive">
-                    <table class="table alert-table mb-0">
-                        <thead>
-                            <tr>
-                                <th>Medicine</th>
-                                <th>Batch</th>
-                                <th>Expiry</th>
-                                <th class="text-end">Qty</th>
-                                <th class="text-end">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var batch in Model.ExpiringItems)
-                            {
-                                <tr>
-                                    <td class="fw-semibold">@batch.MedicineName</td>
-                                    <td><span class="badge text-bg-light border">@batch.BatchNumber</span></td>
-                                    <td>@batch.ExpiryDate.ToString("dd MMM yyyy")</td>
-                                    <td class="text-end">@batch.Quantity</td>
-                                    <td class="text-end">
-                                        @if (batch.DaysLeft < 0)
-                                        {
-                                            <span class="badge text-bg-danger">Expired</span>
-                                        }
-                                        else if (batch.DaysLeft == 0)
-                                        {
-                                            <span class="badge text-bg-danger">Today</span>
-                                        }
-                                        else if (batch.DaysLeft <= 30)
-                                        {
-                                            <span class="badge text-bg-warning">@batch.DaysLeft d left</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge text-bg-info">@batch.DaysLeft d left</span>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-            else
-            {
-                <div class="alert-empty">
-                    <span class="alert-empty-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
-                    </span>
-                    <div>No batches expiring within @Model.ExpiryAlertDays days</div>
-                </div>
-            }
+            <div class="modal-footer">
+                @if (Model.CanViewStockBatches)
+                {
+                    <a asp-controller="StockBatches" asp-action="Index" class="btn btn-outline-secondary">Open Stock Batches</a>
+                }
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
         </div>
     </div>
 </div>

@@ -136,10 +136,19 @@ namespace PharmaNova.Controllers
                 })
                 .ToList();
 
-            // 3. Today's sales and last 7 days sales
-            var recentSales = await _db.Sales
+            // 3. Sales summary (Cashiers only see their own sales, never store-wide totals)
+            var currentUsername = access?.Username ?? string.Empty;
+
+            var salesQuery = _db.Sales
                 .AsNoTracking()
-                .Where(s => s.SaleDate >= utcSevenDaysStart && s.SaleDate < utcTomorrowStart)
+                .Where(s => s.SaleDate >= utcSevenDaysStart && s.SaleDate < utcTomorrowStart);
+
+            if (model.IsCashierView)
+            {
+                salesQuery = salesQuery.Where(s => s.CreatedBy == currentUsername);
+            }
+
+            var recentSales = await salesQuery
                 .Select(s => new
                 {
                     s.Id,
@@ -156,17 +165,17 @@ namespace PharmaNova.Controllers
                 .Where(s => s.SaleDate >= utcTodayStart && s.SaleDate < utcTomorrowStart)
                 .ToList();
 
-            model.TodaySalesAmount = todaySales.Sum(s => s.GrandTotal);
-            model.TodayInvoiceCount = todaySales.Count;
-
-            if (access != null && !string.IsNullOrWhiteSpace(access.Username))
+            if (model.IsCashierView)
             {
-                var mySales = todaySales
-                    .Where(s => string.Equals(s.CreatedBy, access.Username, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-                model.MyTodaySalesAmount = mySales.Sum(s => s.GrandTotal);
-                model.MyTodayInvoiceCount = mySales.Count;
+                model.MyTodaySalesAmount = todaySales.Sum(s => s.GrandTotal);
+                model.MyTodayInvoiceCount = todaySales.Count;
+                model.TodaySalesAmount = 0m;
+                model.TodayInvoiceCount = 0;
+            }
+            else
+            {
+                model.TodaySalesAmount = todaySales.Sum(s => s.GrandTotal);
+                model.TodayInvoiceCount = todaySales.Count;
             }
 
             model.TodayRecentSales = todaySales
@@ -183,25 +192,27 @@ namespace PharmaNova.Controllers
                 })
                 .ToList();
 
-            // Build 7-day chart points
-            var salesByLocalDate = recentSales
-                .GroupBy(s => s.SaleDate.ToLocalTime().Date)
-                .ToDictionary(
-                    g => g.Key,
-                    g => new { Total = g.Sum(x => x.GrandTotal), Count = g.Count() });
-
-            for (var i = 0; i < 7; i++)
+            if (!model.IsCashierView)
             {
-                var day = localToday.AddDays(i - 6);
-                salesByLocalDate.TryGetValue(day, out var stat);
+                var salesByLocalDate = recentSales
+                    .GroupBy(s => s.SaleDate.ToLocalTime().Date)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => new { Total = g.Sum(x => x.GrandTotal), Count = g.Count() });
 
-                model.Last7DaysSales.Add(new DailySalesPoint
+                for (var i = 0; i < 7; i++)
                 {
-                    DayLabel = day.ToString("ddd"),
-                    DateLabel = day.ToString("dd MMM"),
-                    TotalAmount = stat?.Total ?? 0m,
-                    InvoiceCount = stat?.Count ?? 0
-                });
+                    var day = localToday.AddDays(i - 6);
+                    salesByLocalDate.TryGetValue(day, out var stat);
+
+                    model.Last7DaysSales.Add(new DailySalesPoint
+                    {
+                        DayLabel = day.ToString("ddd"),
+                        DateLabel = day.ToString("dd MMM"),
+                        TotalAmount = stat?.Total ?? 0m,
+                        InvoiceCount = stat?.Count ?? 0
+                    });
+                }
             }
 
             // 4. Setup checklist status

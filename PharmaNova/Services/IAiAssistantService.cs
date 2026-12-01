@@ -10,7 +10,9 @@ namespace PharmaNova.Services
             string userMessage,
             IReadOnlyList<AiChatTurn>? history,
             string currentUserName,
+            string currentUsernameKey,
             string currentRole,
+            bool isAdmin,
             CancellationToken cancellationToken = default);
 
         Task<MedicineAutoFillResult> SuggestMedicineDetailsAsync(

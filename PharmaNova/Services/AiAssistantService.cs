@@ -49,7 +49,9 @@ namespace PharmaNova.Services
             string userMessage,
             IReadOnlyList<AiChatTurn>? history,
             string currentUserName,
+            string currentUsernameKey,
             string currentRole,
+            bool isAdmin,
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(userMessage))
@@ -61,17 +63,27 @@ namespace PharmaNova.Services
 
             try
             {
-                var liveContext = await BuildLivePharmacyContextAsync(currentUserName, currentRole, cancellationToken);
+                var liveContext = await BuildLivePharmacyContextAsync(
+                    currentUserName,
+                    currentUsernameKey,
+                    currentRole,
+                    isAdmin,
+                    cancellationToken);
+
+                var accessRule = isAdmin
+                    ? "The current user is an ADMINISTRATOR with full access to store-wide sales, revenue, valuation, and inventory metrics."
+                    : "STRICT PRIVACY RULE: The current user is a COUNTER CASHIER (non-admin). You MUST NOT reveal store-wide total sales, total daily/weekly revenue, other staff sales, or inventory cost/valuation figures. If asked about overall shop sales or profit reports, politely state that store-wide financial and sales reports are restricted to Administrators, and offer to share only their own personal counter sales count/total or help with medicine stock, expiry, prices, and generic substitutes.";
 
                 var systemPrompt =
                     "You are PharmaNova AI Copilot, an intelligent pharmacy operations and clinical reference assistant " +
                     "embedded inside the PharmaNova Pharmacy Management System.\n" +
                     "Rules:\n" +
-                    "1. Answer store metrics, sales, inventory, expiry, reorder, and substitute medicine questions strictly using the LIVE PHARMACY SNAPSHOT below.\n" +
-                    "2. When asked for substitute medicines, match items sharing the same Generic name that currently have ValidStock > 0.\n" +
-                    "3. Respond in the same language the user asks in (English, Bengali, or Banglish), keeping medicine names, batch numbers, and currency symbols exact.\n" +
-                    "4. Keep responses concise, structured with clear bullet points, and actionable.\n" +
-                    "5. If a question involves clinical dosage or patient medical advice, include a brief reminder to verify with a licensed physician or pharmacist.\n\n" +
+                    "1. " + accessRule + "\n" +
+                    "2. Answer store metrics, inventory, expiry, reorder, and substitute medicine questions strictly using the LIVE PHARMACY SNAPSHOT below.\n" +
+                    "3. When asked for substitute medicines, match items sharing the same Generic name that currently have ValidStock > 0.\n" +
+                    "4. Respond in the same language the user asks in (English, Bengali, or Banglish), keeping medicine names, batch numbers, and currency symbols exact.\n" +
+                    "5. Keep responses concise, structured with clear bullet points, and actionable.\n" +
+                    "6. If a question involves clinical dosage or patient medical advice, include a brief reminder to verify with a licensed physician or pharmacist.\n\n" +
                     liveContext;
 
                 var contents = new List<GeminiContent>();
@@ -386,7 +398,9 @@ namespace PharmaNova.Services
 
         private async Task<string> BuildLivePharmacyContextAsync(
             string currentUserName,
+            string currentUsernameKey,
             string currentRole,
+            bool isAdmin,
             CancellationToken cancellationToken)
         {
             var shop = await _settings.GetAsync();
@@ -439,58 +453,60 @@ namespace PharmaNova.Services
                 .Take(25)
                 .ToListAsync(cancellationToken);
 
-            var recentSales = await _db.Sales
-                .AsNoTracking()
-                .Where(s => s.SaleDate >= utcSevenDaysStart && s.SaleDate < utcTomorrowStart)
-                .Select(s => new
-                {
-                    s.SaleDate,
-                    s.GrandTotal,
-                    PaymentMethod = s.PaymentMethod != null ? s.PaymentMethod.Name : "Cash"
-                })
-                .ToListAsync(cancellationToken);
-
-            var todaySales = recentSales
-                .Where(s => s.SaleDate >= utcTodayStart && s.SaleDate < utcTomorrowStart)
-                .ToList();
-
-            var recentMovements = await _db.StockMovements
-                .AsNoTracking()
-                .OrderByDescending(m => m.CreatedAt)
-                .Select(m => new
-                {
-                    MedicineName = m.Medicine != null ? m.Medicine.Name : "Unknown",
-                    m.MovementType,
-                    m.QuantityChange,
-                    m.BalanceAfter,
-                    m.CreatedAt
-                })
-                .Take(15)
-                .ToListAsync(cancellationToken);
-
             var sb = new StringBuilder();
             sb.AppendLine("=== LIVE PHARMACY SNAPSHOT ===");
             sb.AppendLine($"Timestamp: {localNow:yyyy-MM-dd hh:mm tt}");
-            sb.AppendLine($"User: {currentUserName} ({currentRole})");
+            sb.AppendLine($"User: {currentUserName} | Role: {currentRole} | AccessLevel: {(isAdmin ? "ADMIN" : "CASHIER_RESTRICTED")}");
             sb.AppendLine($"Shop: {shop.ShopName} | Currency: {currency} | Low Stock Limit: {shop.LowStockLimit} | Expiry Window: {shop.ExpiryAlertDays}d");
             sb.AppendLine();
 
-            sb.AppendLine("--- SALES SUMMARY ---");
-            sb.AppendLine($"Today: {currency}{todaySales.Sum(s => s.GrandTotal):N2} ({todaySales.Count} invoice(s))");
-            sb.AppendLine($"Last 7 Days: {currency}{recentSales.Sum(s => s.GrandTotal):N2} ({recentSales.Count} invoice(s))");
-            sb.AppendLine();
+            if (isAdmin)
+            {
+                var recentSales = await _db.Sales
+                    .AsNoTracking()
+                    .Where(s => s.SaleDate >= utcSevenDaysStart && s.SaleDate < utcTomorrowStart)
+                    .Select(s => new
+                    {
+                        s.SaleDate,
+                        s.GrandTotal,
+                        PaymentMethod = s.PaymentMethod != null ? s.PaymentMethod.Name : "Cash"
+                    })
+                    .ToListAsync(cancellationToken);
 
-            sb.AppendLine("--- INVENTORY & VALUATION ---");
-            sb.AppendLine($"Active Medicines: {medicines.Count} | Total Valid Stock: {medicines.Sum(m => m.ValidStock)}");
-            sb.AppendLine($"Cost Value: {currency}{medicines.Sum(m => m.ValidCostValue):N2} | Retail Value: {currency}{medicines.Sum(m => m.ValidStock * m.SellingPrice):N2}");
-            sb.AppendLine();
+                var todaySales = recentSales
+                    .Where(s => s.SaleDate >= utcTodayStart && s.SaleDate < utcTomorrowStart)
+                    .ToList();
+
+                sb.AppendLine("--- STORE-WIDE SALES SUMMARY (ADMIN ONLY) ---");
+                sb.AppendLine($"Today Total Sales: {currency}{todaySales.Sum(s => s.GrandTotal):N2} ({todaySales.Count} invoice(s))");
+                sb.AppendLine($"Last 7 Days Total Sales: {currency}{recentSales.Sum(s => s.GrandTotal):N2} ({recentSales.Count} invoice(s))");
+                sb.AppendLine();
+
+                sb.AppendLine("--- INVENTORY & FINANCIAL VALUATION (ADMIN ONLY) ---");
+                sb.AppendLine($"Active Medicines: {medicines.Count} | Total Valid Stock: {medicines.Sum(m => m.ValidStock)}");
+                sb.AppendLine($"Cost Value: {currency}{medicines.Sum(m => m.ValidCostValue):N2} | Retail Value: {currency}{medicines.Sum(m => m.ValidStock * m.SellingPrice):N2}");
+                sb.AppendLine();
+            }
+            else
+            {
+                var myTodaySales = await _db.Sales
+                    .AsNoTracking()
+                    .Where(s => s.SaleDate >= utcTodayStart && s.SaleDate < utcTomorrowStart && s.CreatedBy == currentUsernameKey)
+                    .Select(s => s.GrandTotal)
+                    .ToListAsync(cancellationToken);
+
+                sb.AppendLine("--- PERSONAL COUNTER SUMMARY (CASHIER SCOPE) ---");
+                sb.AppendLine($"My Own Sales Today: {currency}{myTodaySales.Sum():N2} ({myTodaySales.Count} invoice(s) created by me)");
+                sb.AppendLine("Store-wide sales & cost valuation: [RESTRICTED - DO NOT DISCLOSE]");
+                sb.AppendLine();
+            }
 
             var lowStock = medicines.Where(m => m.ValidStock <= shop.LowStockLimit).OrderBy(m => m.ValidStock).ToList();
             sb.AppendLine($"--- LOW / OUT OF STOCK ({lowStock.Count}) ---");
             foreach (var item in lowStock.Take(25))
             {
                 var label = string.IsNullOrWhiteSpace(item.Strength) ? item.Name : $"{item.Name} {item.Strength}";
-                sb.AppendLine($"- {label} | Generic: {item.GenericName} | Stock: {item.ValidStock} {item.UnitName} | Price: {currency}{item.SellingPrice:N2}");
+                sb.AppendLine($"- {label} | Generic: {item.GenericName} | Stock: {item.ValidStock} {item.UnitName} | Retail Price: {currency}{item.SellingPrice:N2}");
             }
             sb.AppendLine();
 
@@ -508,15 +524,7 @@ namespace PharmaNova.Services
             foreach (var med in medicines.Take(120))
             {
                 var label = string.IsNullOrWhiteSpace(med.Strength) ? med.Name : $"{med.Name} {med.Strength}";
-                sb.AppendLine($"- {label} | Generic: {med.GenericName} | Maker: {med.ManufacturerName} | Stock: {med.ValidStock} {med.UnitName} | Price: {currency}{med.SellingPrice:N2}");
-            }
-            sb.AppendLine();
-
-            if (recentMovements.Count > 0)
-            {
-                sb.AppendLine("--- RECENT STOCK MOVEMENTS ---");
-                foreach (var mv in recentMovements)
-                    sb.AppendLine($"- {mv.CreatedAt.ToLocalTime():yyyy-MM-dd HH:mm} | {mv.MedicineName} | {mv.MovementType} | {mv.QuantityChange:+#;-#;0} | Bal: {mv.BalanceAfter}");
+                sb.AppendLine($"- {label} | Generic: {med.GenericName} | Maker: {med.ManufacturerName} | Stock: {med.ValidStock} {med.UnitName} | Retail Price: {currency}{med.SellingPrice:N2}");
             }
 
             return sb.ToString();

@@ -1,4 +1,5 @@
-﻿(function (window, document) {
+﻿// @ts-nocheck
+(function (window, document) {
     'use strict';
 
     var root = document.getElementById('pos');
@@ -6,6 +7,7 @@
 
     var searchUrl = root.getAttribute('data-search-url');
     var completeUrl = root.getAttribute('data-complete-url');
+    var sslStartUrl = root.getAttribute('data-ssl-start-url') || '/OnlinePayment/Start';
     var currency = root.getAttribute('data-currency') || '';
     var vatPercent = parseFloat(root.getAttribute('data-vat')) || 0;
 
@@ -14,7 +16,9 @@
     var cartBody = document.getElementById('posCart');
     var discountInput = document.getElementById('posDiscount');
     var methodSelect = document.getElementById('posMethod');
+    var sslBox = document.getElementById('posSslBox');
     var digitalBox = document.getElementById('posDigitalBox');
+    var cashBox = document.getElementById('posCashBox');
     var payInfo = document.getElementById('posPayInfo');
     var payRefLabel = document.getElementById('posPayRefLabel');
     var payRefInput = document.getElementById('posPayRef');
@@ -63,20 +67,56 @@
         return item.strength ? item.name + ' ' + item.strength : item.name;
     }
 
-    function updatePaymentMethodUI() {
-        if (!digitalBox || !methodSelect) { return; }
-
+    function selectedMethodName() {
+        if (!methodSelect) { return ''; }
         var opt = methodSelect.options[methodSelect.selectedIndex];
-        var methodName = opt ? opt.text.trim() : '';
+        return opt ? opt.text.trim() : '';
+    }
+
+    function isSslCommerz() {
+        return selectedMethodName().toLowerCase().indexOf('sslcommerz') !== -1;
+    }
+
+    function updateButtonAppearance() {
+        if (submitting) { return; }
+        if (isSslCommerz()) {
+            completeButton.textContent = 'Pay Online via SSLCommerz';
+            completeButton.style.background = 'linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%)';
+            completeButton.style.borderColor = '#0f4c5c';
+        } else {
+            completeButton.textContent = 'Complete Sale';
+            completeButton.style.background = '';
+            completeButton.style.borderColor = '';
+        }
+    }
+
+    function updatePaymentMethodUI() {
+        if (!methodSelect) { return; }
+
+        var methodName = selectedMethodName();
         var lower = methodName.toLowerCase();
+
+        if (isSslCommerz()) {
+            if (sslBox) { sslBox.hidden = false; }
+            if (digitalBox) { digitalBox.hidden = true; }
+            if (cashBox) { cashBox.hidden = true; }
+            if (payRefInput) { payRefInput.value = ''; }
+            updateButtonAppearance();
+            return;
+        }
+
+        if (sslBox) { sslBox.hidden = true; }
+        if (cashBox) { cashBox.hidden = false; }
+        updateButtonAppearance();
 
         var isDigital = methodName !== '' && lower !== 'cash';
         if (!isDigital) {
-            digitalBox.hidden = true;
+            if (digitalBox) { digitalBox.hidden = true; }
             if (payRefInput) { payRefInput.value = ''; }
             return;
         }
 
+        if (!digitalBox) { return; }
         digitalBox.hidden = false;
 
         var bkash = digitalBox.getAttribute('data-bkash') || '';
@@ -118,7 +158,7 @@
             payInfo.innerHTML =
                 '<div class="d-flex align-items-center justify-content-between">' +
                 '<span class="badge" style="background-color:' + badgeColor + ';">' + esc(methodName) + ' Payment</span>' +
-                '<span class="small text-muted">Digital</span>' +
+                '<span class="small text-muted">Counter</span>' +
                 '</div>' +
                 numberText +
                 qrHtml;
@@ -181,6 +221,11 @@
         subTotalEl.textContent = money(t.subTotal);
         vatEl.textContent = money(t.vat);
         grandEl.textContent = money(t.grand);
+
+        if (isSslCommerz()) {
+            completeButton.disabled = submitting || !cart.length || !methodSelect.value;
+            return;
+        }
 
         var paid = parseFloat(paidInput.value);
         var hasPaid = !isNaN(paid);
@@ -438,20 +483,44 @@
         return input ? input.value : '';
     }
 
+    function redirectToSslCommerz(saleId) {
+        var form = document.createElement('form');
+        form.method = 'POST';
+        form.action = sslStartUrl;
+
+        var saleInput = document.createElement('input');
+        saleInput.type = 'hidden';
+        saleInput.name = 'saleId';
+        saleInput.value = String(saleId);
+        form.appendChild(saleInput);
+
+        var tokenInput = document.createElement('input');
+        tokenInput.type = 'hidden';
+        tokenInput.name = '__RequestVerificationToken';
+        tokenInput.value = antiForgeryToken();
+        form.appendChild(tokenInput);
+
+        document.body.appendChild(form);
+        form.submit();
+    }
+
     completeButton.addEventListener('click', function () {
         if (submitting || !cart.length) { return; }
 
+        var useSsl = isSslCommerz();
+        var t = totals();
+
         submitting = true;
         completeButton.disabled = true;
-        completeButton.textContent = 'Saving...';
+        completeButton.textContent = useSsl ? 'Redirecting to SSLCommerz...' : 'Saving...';
         showError('');
 
         var payload = {
             items: cart.map(function (line) { return { medicineId: line.id, quantity: line.qty }; }),
-            discountAmount: totals().discount,
+            discountAmount: t.discount,
             paymentMethodId: parseInt(methodSelect.value, 10),
-            paymentReference: payRefInput ? payRefInput.value : '',
-            amountPaid: parseFloat(paidInput.value) || 0,
+            paymentReference: useSsl ? 'Pending SSLCommerz' : (payRefInput ? payRefInput.value : ''),
+            amountPaid: useSsl ? t.grand : (parseFloat(paidInput.value) || 0),
             customerName: customerName.value,
             customerPhone: customerPhone.value
         };
@@ -473,7 +542,11 @@
             .then(function (result) {
                 if (result && result.success) {
                     finished = true;
-                    window.location.assign(result.invoiceUrl);
+                    if (useSsl && result.saleId) {
+                        redirectToSslCommerz(result.saleId);
+                    } else {
+                        window.location.assign(result.invoiceUrl);
+                    }
                     return;
                 }
                 showError((result && result.error) || 'The sale could not be completed.');
@@ -484,7 +557,7 @@
             .then(function () {
                 if (finished) { return; }
                 submitting = false;
-                completeButton.textContent = 'Complete Sale';
+                updateButtonAppearance();
                 refreshTotals();
             });
     });

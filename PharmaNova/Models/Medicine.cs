@@ -17,6 +17,12 @@ namespace PharmaNova.Models
 
         public decimal SellingPrice { get; set; }
 
+        [Range(1, 1000)]
+        public int UnitsPerStrip { get; set; } = 1;
+
+        [Range(1, 1000)]
+        public int StripsPerBox { get; set; } = 1;
+
         public bool IsActive { get; set; } = true;
 
         public int CategoryId { get; set; }

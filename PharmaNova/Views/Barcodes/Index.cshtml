@@ -1,0 +1,309 @@
+﻿@model PharmaNova.ViewModels.BarcodeStudioViewModel
+@{
+    ViewData["Title"] = "Barcode Label Studio";
+}
+
+<div class="barcode-studio">
+    <div class="studio-header no-print">
+        <div class="d-flex align-items-center gap-3">
+            <div class="studio-emblem" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14M21 5v14" />
+                </svg>
+            </div>
+            <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h1 class="studio-title mb-0">Barcode Label Studio</h1>
+                    <span class="studio-tag">Code128 Standard</span>
+                </div>
+                <p class="studio-subtitle mb-0">Generate, assign &amp; print scanner-ready shelf and medicine labels</p>
+            </div>
+        </div>
+
+        @if (Model.PreviewLabel != null)
+        {
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <form asp-action="AssignBarcode" method="post" class="d-inline">
+                    <input type="hidden" name="medicineId" value="@Model.PreviewLabel.MedicineId" />
+                    <button type="submit" class="btn btn-outline-secondary rounded-3 fw-semibold">
+                        Save Barcode to Catalog
+                    </button>
+                </form>
+                <button type="button" class="btn btn-primary rounded-3 fw-semibold px-4" onclick="window.print()"
+                        style="background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%); border: none;">
+                    Print @Model.PreviewLabel.Quantity Sticker(s)
+                </button>
+            </div>
+        }
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-4 no-print">
+            <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4">
+                <h6 class="fw-bold text-dark mb-1">Label Settings</h6>
+                <p class="text-muted small mb-3">Customize medicine, batch &amp; sticker layout</p>
+
+                <form method="get" asp-action="Index">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Medicine</label>
+                        <select name="medicineId" class="form-select rounded-3" asp-items="Model.Medicines" onchange="this.form.submit()"></select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Stock Batch</label>
+                        <select name="batchId" class="form-select rounded-3" onchange="this.form.submit()">
+                            <option value="">-- General Medicine Label --</option>
+                            @foreach (var b in Model.Batches)
+                            {
+                                <option value="@b.Id" selected="@(Model.SelectedBatchId == b.Id ? "selected" : null)">@b.Label</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Print Quantity (1 &ndash; 120)</label>
+                        <input type="number" name="quantity" class="form-control rounded-3" min="1" max="120" value="@Model.Quantity" />
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary d-block mb-2">Printed Metadata</label>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="showPrice" value="true" id="chkPrice" @(Model.ShowPrice ? "checked" : "") />
+                            <label class="form-check-label small" for="chkPrice">Show Retail MRP (@Model.Currency)</label>
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="showBatch" value="true" id="chkBatch" @(Model.ShowBatch ? "checked" : "") />
+                            <label class="form-check-label small" for="chkBatch">Show Batch Number</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="showExpiry" value="true" id="chkExpiry" @(Model.ShowExpiry ? "checked" : "") />
+                            <label class="form-check-label small" for="chkExpiry">Show Expiry Date</label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 rounded-3 fw-semibold py-2"
+                            style="background-color: #0f4c5c; border-color: #0f4c5c;">
+                        Refresh Print Sheet
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 print-container">
+                <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+                    <div>
+                        <span class="fw-bold text-dark">Live Print Preview</span>
+                        <span class="badge bg-light text-dark border ms-2">@(Model.PreviewLabel?.Quantity ?? 0) labels</span>
+                    </div>
+                    <span class="text-muted small">3-Column A4 / Thermal Sheet</span>
+                </div>
+
+                @if (Model.PreviewLabel == null)
+                {
+                    <div class="text-center text-muted py-5">No active medicines found in catalog.</div>
+                }
+                else
+                {
+                    <div class="barcode-sheet" id="barcodeSheet" data-code="@Model.PreviewLabel.BarcodeValue">
+                        @for (var i = 0; i < Model.PreviewLabel.Quantity; i++)
+                        {
+                            <div class="barcode-sticker">
+                                <div class="sticker-shop">@Model.PreviewLabel.ShopName</div>
+                                <div class="sticker-med">@Model.PreviewLabel.MedicineLabel</div>
+                                <svg class="barcode-svg"></svg>
+                                <div class="sticker-meta">
+                                    @if (Model.PreviewLabel.ShowPrice)
+                                    {
+                                        <span class="fw-bold">MRP: @Model.PreviewLabel.PriceText</span>
+                                    }
+                                    @if (Model.PreviewLabel.ShowBatch && !string.IsNullOrWhiteSpace(Model.PreviewLabel.BatchNumber))
+                                    {
+                                        <span>B: @Model.PreviewLabel.BatchNumber</span>
+                                    }
+                                    @if (Model.PreviewLabel.ShowExpiry && !string.IsNullOrWhiteSpace(Model.PreviewLabel.ExpiryDateText))
+                                    {
+                                        <span>Exp: @Model.PreviewLabel.ExpiryDateText</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .barcode-studio {
+            max-width: 1180px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .studio-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .studio-emblem {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 20px rgba(15, 76, 92, 0.2);
+            flex-shrink: 0;
+        }
+
+        .studio-title {
+            font-size: 1.38rem;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+        }
+
+        .studio-tag {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #0f4c5c;
+            background: #e6f4f1;
+            border: 1px solid #b8e1da;
+            padding: 0.18rem 0.55rem;
+            border-radius: 999px;
+        }
+
+        .studio-subtitle {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-top: 0.1rem;
+        }
+
+        .barcode-sheet {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.65rem;
+            background: #f8fafc;
+            padding: 0.85rem;
+            border-radius: 12px;
+            border: 1px dashed #cbd5e1;
+        }
+
+        .barcode-sticker {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 0.55rem 0.6rem;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            page-break-inside: avoid;
+        }
+
+        .sticker-shop {
+            font-size: 0.64rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+        }
+
+        .sticker-med {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 0.15rem;
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .barcode-svg {
+            max-width: 100%;
+            height: 46px;
+        }
+
+        .sticker-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.4rem;
+            font-size: 0.68rem;
+            color: #1e293b;
+            margin-top: 0.12rem;
+        }
+
+        @@media (max-width: 640px) {
+            .barcode-sheet {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @@media print {
+            .no-print, .app-sidebar, .app-topbar, .app-footer {
+                display: none !important;
+            }
+
+            .app-content, .app-main {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .print-container {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+            }
+
+            .barcode-sheet {
+                background: #ffffff !important;
+                border: none !important;
+                padding: 0 !important;
+                gap: 0.35rem;
+            }
+
+            .barcode-sticker {
+                border: 1px dashed #94a3b8;
+                border-radius: 0;
+            }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <script>
+        // @@ts-nocheck
+        (function () {
+            var sheet = document.getElementById('barcodeSheet');
+            if (!sheet || typeof JsBarcode === 'undefined') return;
+
+            var code = sheet.getAttribute('data-code') || 'PN000001';
+            var svgs = sheet.querySelectorAll('.barcode-svg');
+
+            svgs.forEach(function (svg) {
+                JsBarcode(svg, code, {
+                    format: 'CODE128',
+                    width: 1.5,
+                    height: 36,
+                    displayValue: true,
+                    fontSize: 11,
+                    margin: 2
+                });
+            });
+        })();
+    </script>
+}

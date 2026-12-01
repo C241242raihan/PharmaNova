@@ -1,157 +1,259 @@
-﻿@model InvoiceViewModel
+﻿@model PharmaNova.ViewModels.InvoiceViewModel
 @{
     var sale = Model.Sale;
     var shop = Model.Shop;
-    var money = new Func<decimal, string>(v => shop.CurrencySymbol + " " + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture));
-    var number = 0;
+    var currency = shop.CurrencySymbol;
+    var isOnlineVerified = !string.IsNullOrWhiteSpace(sale.PaymentReference)
+        && sale.PaymentReference.Contains("TXN:", StringComparison.OrdinalIgnoreCase);
 }
+
+<div class="invoice-wrapper">
+    <!-- Top Action Bar (Hidden in Print) -->
+    <div class="invoice-actions no-print">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            @if (Model.CanSell)
+            {
+                <a asp-controller="Sales" asp-action="Index" class="btn btn-outline-secondary rounded-3 fw-semibold">
+                    &larr; New Sale (POS)
+                </a>
+            }
+            @if (Model.CanViewHistory)
+            {
+                <a asp-controller="SalesHistory" asp-action="Index" class="btn btn-outline-secondary rounded-3 fw-semibold">
+                    Sales History
+                </a>
+            }
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            @if (!isOnlineVerified)
+            {
+                <form asp-controller="OnlinePayment" asp-action="Start" method="post" class="d-inline">
+                    <input type="hidden" name="saleId" value="@sale.Id" />
+                    <button type="submit" class="btn btn-primary rounded-3 fw-semibold px-3"
+                            style="background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%); border: none;">
+                        Pay Online (SSLCommerz)
+                    </button>
+                </form>
+            }
+            else
+            {
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-3 fw-semibold">
+                    &#10003; SSLCommerz Verified
+                </span>
+            }
+
+            <button type="button" class="btn btn-dark rounded-3 fw-semibold px-3" onclick="window.print()">
+                Print Invoice
+            </button>
+        </div>
+    </div>
+
+    @if (Model.Fresh)
+    {
+        <div class="alert alert-success border-0 shadow-sm rounded-3 mb-3 no-print" role="alert">
+            Invoice <strong>@sale.InvoiceNumber</strong> has been recorded successfully.
+        </div>
+    }
+
+    <!-- Printable Invoice Sheet -->
+    <div class="card border-0 shadow-sm rounded-4 invoice-card">
+        <div class="card-body p-4 p-md-5">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 pb-4 border-bottom">
+                <div>
+                    <h2 class="fw-bold text-dark mb-1" style="letter-spacing: -0.02em;">@shop.ShopName</h2>
+                    @if (!string.IsNullOrWhiteSpace(shop.Address))
+                    {
+                        <div class="text-muted small">@shop.Address</div>
+                    }
+                    <div class="text-muted small">
+                        @if (!string.IsNullOrWhiteSpace(shop.Phone))
+                        {
+                            <span>Phone: @shop.Phone</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(shop.Phone) && !string.IsNullOrWhiteSpace(shop.Email))
+                        {
+                            <span> &middot; </span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(shop.Email))
+                        {
+                            <span>Email: @shop.Email</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="text-md-end">
+                    <div class="text-uppercase small fw-bold text-secondary" style="letter-spacing: 0.08em;">Sales Invoice</div>
+                    <div class="fs-4 fw-bold" style="color: #0f4c5c;">@sale.InvoiceNumber</div>
+                    <div class="text-muted small">@Model.LocalDate</div>
+                </div>
+            </div>
+
+            <!-- Customer & Payment Metadata -->
+            <div class="row g-3 py-4 border-bottom">
+                <div class="col-12 col-md-6">
+                    <div class="text-uppercase small fw-bold text-secondary mb-1">Billed To</div>
+                    <div class="fw-semibold text-dark">
+                        @(string.IsNullOrWhiteSpace(sale.CustomerName) ? "Walk-in Customer" : sale.CustomerName)
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(sale.CustomerPhone))
+                    {
+                        <div class="text-muted small">Phone: @sale.CustomerPhone</div>
+                    }
+                </div>
+
+                <div class="col-12 col-md-6 text-md-end">
+                    <div class="text-uppercase small fw-bold text-secondary mb-1">Payment Details</div>
+                    <div class="fw-semibold text-dark">
+                        Method: @(sale.PaymentMethod?.Name ?? "Cash")
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(sale.PaymentReference))
+                    {
+                        <div class="small text-success fw-medium mt-1">@sale.PaymentReference</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(sale.CreatedBy))
+                    {
+                        <div class="text-muted small mt-1">Served by: @sale.CreatedBy</div>
+                    }
+                </div>
+            </div>
+
+            <!-- Line Items Table -->
+            <div class="table-responsive my-4">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 48px;">#</th>
+                            <th>Medicine</th>
+                            <th class="text-center" style="width: 110px;">Qty</th>
+                            <th class="text-end" style="width: 140px;">Unit Price</th>
+                            <th class="text-end" style="width: 150px;">Line Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var rowNo = 1;
+                        }
+                        @foreach (var item in sale.Items)
+                        {
+                            <tr>
+                                <td class="text-muted">@(rowNo++)</td>
+                                <td>
+                                    <div class="fw-semibold text-dark">@item.ItemName</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.UnitName))
+                                    {
+                                        <div class="text-muted small">@item.UnitName</div>
+                                    }
+                                </td>
+                                <td class="text-center fw-medium">@item.Quantity</td>
+                                <td class="text-end">@currency@item.UnitPrice.ToString("N2")</td>
+                                <td class="text-end fw-semibold">@currency@item.LineTotal.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Totals & Note -->
+            <div class="row g-4 pt-3 border-top">
+                <div class="col-12 col-md-6">
+                    @if (!string.IsNullOrWhiteSpace(sale.Note))
+                    {
+                        <div class="text-uppercase small fw-bold text-secondary mb-1">Note</div>
+                        <div class="text-muted small">@sale.Note</div>
+                    }
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <div class="ms-md-auto" style="max-width: 320px;">
+                        <div class="d-flex justify-content-between py-1 text-muted">
+                            <span>Subtotal</span>
+                            <span>@currency@sale.SubTotal.ToString("N2")</span>
+                        </div>
+
+                        @if (sale.DiscountAmount > 0)
+                        {
+                            <div class="d-flex justify-content-between py-1 text-muted">
+                                <span>Discount</span>
+                                <span>-@currency@sale.DiscountAmount.ToString("N2")</span>
+                            </div>
+                        }
+
+                        @if (sale.VatAmount > 0)
+                        {
+                            <div class="d-flex justify-content-between py-1 text-muted">
+                                <span>VAT (@sale.VatPercent.ToString("0.##")%)</span>
+                                <span>@currency@sale.VatAmount.ToString("N2")</span>
+                            </div>
+                        }
+
+                        <div class="d-flex justify-content-between py-2 mt-1 border-top border-bottom fw-bold fs-5 text-dark">
+                            <span>Grand Total</span>
+                            <span style="color: #0f4c5c;">@currency@sale.GrandTotal.ToString("N2")</span>
+                        </div>
+
+                        <div class="d-flex justify-content-between pt-2 text-muted small">
+                            <span>Amount Paid</span>
+                            <span>@currency@sale.AmountPaid.ToString("N2")</span>
+                        </div>
+
+                        @if (sale.ChangeAmount > 0)
+                        {
+                            <div class="d-flex justify-content-between pt-1 text-muted small">
+                                <span>Change Returned</span>
+                                <span>@currency@sale.ChangeAmount.ToString("N2")</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            @if (!string.IsNullOrWhiteSpace(shop.InvoiceFooter))
+            {
+                <div class="text-center text-muted small mt-5 pt-3 border-top">
+                    @shop.InvoiceFooter
+                </div>
+            }
+        </div>
+    </div>
+</div>
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/invoice.css" asp-append-version="true" />
+    <style>
+        .invoice-wrapper {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .invoice-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        @@media print {
+            .no-print, .app-sidebar, .app-topbar, .app-footer {
+                display: none !important;
+            }
+
+            .app-content, .app-main {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .invoice-wrapper {
+                max-width: 100% !important;
+            }
+
+            .invoice-card {
+                box-shadow: none !important;
+                border: none !important;
+            }
+        }
+    </style>
 }
-
-@if (Model.Fresh)
-{
-    <div class="alert alert-success no-print" role="alert">
-        Sale completed successfully. Invoice <strong>@sale.InvoiceNumber</strong> has been created.
-    </div>
-}
-
-<div class="invoice-actions no-print">
-    <div class="invoice-actions-left">
-        @if (Model.CanSell)
-        {
-            <a class="btn btn-primary" asp-controller="Sales" asp-action="Index">New Sale</a>
-        }
-        @if (Model.CanViewHistory)
-        {
-            <a class="btn btn-outline-secondary" asp-controller="SalesHistory" asp-action="Index">Sales History</a>
-        }
-    </div>
-    <button type="button" class="btn btn-outline-primary" onclick="window.print()">Print Invoice</button>
-</div>
-
-<div class="invoice-paper">
-    <div class="invoice-head">
-        <h1 class="invoice-shop">@shop.ShopName</h1>
-        @if (!string.IsNullOrWhiteSpace(shop.Address))
-        {
-            <div>@shop.Address</div>
-        }
-        @if (!string.IsNullOrWhiteSpace(shop.Phone) || !string.IsNullOrWhiteSpace(shop.Email))
-        {
-            <div>@(string.Join("  |  ", new[] { shop.Phone, shop.Email }.Where(x => !string.IsNullOrWhiteSpace(x))))</div>
-        }
-        @if (!string.IsNullOrWhiteSpace(shop.InvoiceHeader))
-        {
-            <div class="invoice-note">@shop.InvoiceHeader</div>
-        }
-    </div>
-
-    <div class="invoice-meta">
-        <div>
-            <div class="invoice-meta-label">Invoice No</div>
-            <div class="invoice-meta-value">@sale.InvoiceNumber</div>
-        </div>
-        <div>
-            <div class="invoice-meta-label">Date</div>
-            <div class="invoice-meta-value">@Model.LocalDate</div>
-        </div>
-        <div>
-            <div class="invoice-meta-label">Sold by</div>
-            <div class="invoice-meta-value">@sale.CreatedBy</div>
-        </div>
-        <div>
-            <div class="invoice-meta-label">Customer</div>
-            <div class="invoice-meta-value">
-                @(string.IsNullOrWhiteSpace(sale.CustomerName) ? "Walk-in customer" : sale.CustomerName)
-                @if (!string.IsNullOrWhiteSpace(sale.CustomerPhone))
-                {
-                    <span class="invoice-muted">@sale.CustomerPhone</span>
-                }
-            </div>
-        </div>
-    </div>
-
-    <div class="table-responsive">
-        <table class="table invoice-table">
-            <thead>
-                <tr>
-                    <th class="col-sn">#</th>
-                    <th>Item</th>
-                    <th class="text-end">Price</th>
-                    <th class="text-center">Qty</th>
-                    <th class="text-end">Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in sale.Items)
-                {
-                    <tr>
-                        <td>@(++number)</td>
-                        <td>
-                            @item.ItemName
-                            @if (!string.IsNullOrWhiteSpace(item.UnitName))
-                            {
-                                <span class="invoice-muted">(@item.UnitName)</span>
-                            }
-                        </td>
-                        <td class="text-end">@item.UnitPrice.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</td>
-                        <td class="text-center">@item.Quantity</td>
-                        <td class="text-end">@item.LineTotal.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-
-    <div class="invoice-summary">
-        <div class="invoice-summary-row">
-            <span>Subtotal</span>
-            <span>@money(sale.SubTotal)</span>
-        </div>
-        @if (sale.DiscountAmount > 0)
-        {
-            <div class="invoice-summary-row">
-                <span>Discount</span>
-                <span>- @money(sale.DiscountAmount)</span>
-            </div>
-        }
-        @if (sale.VatPercent > 0)
-        {
-            <div class="invoice-summary-row">
-                <span>VAT (@sale.VatPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%)</span>
-                <span>@money(sale.VatAmount)</span>
-            </div>
-        }
-        <div class="invoice-summary-row invoice-grand">
-            <span>Total</span>
-            <span>@money(sale.GrandTotal)</span>
-        </div>
-        <div class="invoice-summary-row">
-            <span>Paid (@(sale.PaymentMethod?.Name))</span>
-            <span>@money(sale.AmountPaid)</span>
-        </div>
-        @if (!string.IsNullOrWhiteSpace(sale.PaymentReference))
-        {
-            <div class="invoice-summary-row">
-                <span>TrxID / Ref</span>
-                <span><strong>@sale.PaymentReference</strong></span>
-            </div>
-        }
-        <div class="invoice-summary-row">
-            <span>Change</span>
-            <span>@money(sale.ChangeAmount)</span>
-        </div>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(sale.Note))
-    {
-        <div class="invoice-note">Note: @sale.Note</div>
-    }
-
-    @if (!string.IsNullOrWhiteSpace(shop.InvoiceFooter))
-    {
-        <div class="invoice-footer">@shop.InvoiceFooter</div>
-    }
-</div>

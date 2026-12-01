@@ -39,6 +39,14 @@ namespace PharmaNova.ViewModels
         [Display(Name = "Selling Price")]
         public decimal? SellingPrice { get; set; }
 
+        [Display(Name = "Units per Strip")]
+        [Range(1, 1000, ErrorMessage = "Units per strip must be between 1 and 1000")]
+        public int UnitsPerStrip { get; set; } = 1;
+
+        [Display(Name = "Strips per Box")]
+        [Range(1, 1000, ErrorMessage = "Strips per box must be between 1 and 1000")]
+        public int StripsPerBox { get; set; } = 1;
+
         [StringLength(50, ErrorMessage = "Barcode cannot exceed 50 characters")]
         public string? Barcode { get; set; }
 

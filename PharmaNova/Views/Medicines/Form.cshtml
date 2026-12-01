@@ -64,7 +64,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label asp-for="UnitId" class="form-label"></label>
+                    <label asp-for="UnitId" class="form-label">Base Unit</label>
                     <select asp-for="UnitId" asp-items="Model.Units" class="form-select">
                         <option value="">Select unit</option>
                     </select>
@@ -72,7 +72,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label asp-for="SellingPrice" class="form-label"></label>
+                    <label asp-for="SellingPrice" class="form-label">Selling Price (Per Base Unit)</label>
                     <div class="input-group">
                         <span class="input-group-text">@shop.CurrencySymbol</span>
                         <input asp-for="SellingPrice" type="number" step="0.01" min="0" class="form-control" />
@@ -80,7 +80,21 @@
                     <span asp-validation-for="SellingPrice" class="text-danger"></span>
                 </div>
 
-                <div class="col-md-8">
+                <div class="col-md-4">
+                    <label asp-for="UnitsPerStrip" class="form-label">Units per Strip</label>
+                    <input asp-for="UnitsPerStrip" type="number" min="1" max="1000" class="form-control" />
+                    <div class="form-text">e.g. 10 tablets/strip (keep 1 for syrup/bottle)</div>
+                    <span asp-validation-for="UnitsPerStrip" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="StripsPerBox" class="form-label">Strips per Box</label>
+                    <input asp-for="StripsPerBox" type="number" min="1" max="1000" class="form-control" />
+                    <div class="form-text">e.g. 10 strips/box (keep 1 if no box)</div>
+                    <span asp-validation-for="StripsPerBox" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-12">
                     <label asp-for="Barcode" class="form-label"></label>
                     <input asp-for="Barcode" class="form-control" maxlength="50" autocomplete="off" />
                     <div class="form-text">Optional. Scan or type the barcode printed on the pack.</div>

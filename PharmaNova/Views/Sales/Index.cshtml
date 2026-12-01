@@ -21,6 +21,7 @@
      id="pos"
      data-search-url="@Url.Action("Search")"
      data-complete-url="@Url.Action("Complete")"
+     data-ssl-start-url="@Url.Action("Start", "OnlinePayment")"
      data-currency="@Model.Currency"
      data-vat="@Model.VatPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)">
 
@@ -100,6 +101,18 @@
                     <select id="posMethod" class="form-select" asp-items="Model.PaymentMethods"></select>
                 </div>
 
+                <!-- Online Gateway Info Card (Shown only for SSLCommerz) -->
+                <div id="posSslBox" class="border rounded-3 p-3 mb-3" style="background: #f0fdfa; border-color: #99f6e4 !important;" hidden>
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <span class="badge" style="background-color: #0f4c5c;">SSLCommerz Gateway</span>
+                        <span class="small fw-semibold text-success">Auto-Verified</span>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        Customer will be redirected directly to SSLCommerz to pay via <strong>bKash, Nagad, Rocket, VISA, or MasterCard</strong>. No manual TrxID needed.
+                    </p>
+                </div>
+
+                <!-- Manual Counter Digital Payment Box (Shown for counter bKash/Nagad/Card) -->
                 <div id="posDigitalBox"
                      class="border rounded p-2 mb-3 bg-light"
                      data-bkash="@shop.BkashNumber"
@@ -113,18 +126,21 @@
                     </div>
                 </div>
 
-                <div class="mb-2">
-                    <label for="posPaid" class="form-label">Amount received</label>
-                    <div class="input-group">
-                        <span class="input-group-text">@Model.Currency</span>
-                        <input type="number" id="posPaid" class="form-control text-end" min="0" step="0.01" value="" />
-                        <button type="button" id="posExact" class="btn btn-outline-secondary">Exact</button>
+                <!-- Cash / Manual Amount Received -->
+                <div id="posCashBox">
+                    <div class="mb-2">
+                        <label for="posPaid" class="form-label">Amount received</label>
+                        <div class="input-group">
+                            <span class="input-group-text">@Model.Currency</span>
+                            <input type="number" id="posPaid" class="form-control text-end" min="0" step="0.01" value="" />
+                            <button type="button" id="posExact" class="btn btn-outline-secondary">Exact</button>
+                        </div>
                     </div>
-                </div>
 
-                <div class="pos-change" id="posChangeBox">
-                    <span id="posChangeLabel">Change</span>
-                    <strong id="posChange">0.00</strong>
+                    <div class="pos-change" id="posChangeBox">
+                        <span id="posChangeLabel">Change</span>
+                        <strong id="posChange">0.00</strong>
+                    </div>
                 </div>
 
                 <div id="posError" class="alert alert-danger py-2 mt-3 mb-0" role="alert" hidden></div>

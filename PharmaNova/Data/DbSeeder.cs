@@ -53,7 +53,8 @@ namespace PharmaNova.Data
                 new Menu { Code = "Roles", Title = "Roles", Controller = "Roles", Action = "Index", SortOrder = 13 },
                 new Menu { Code = "Users", Title = "Users", Controller = "Users", Action = "Index", SortOrder = 14 },
                 new Menu { Code = "Permissions", Title = "Permissions", Controller = "Permissions", Action = "Index", SortOrder = 15 },
-                new Menu { Code = "AiAssistant", Title = "AI Copilot", Controller = "AiAssistant", Action = "Index", SortOrder = 16 }
+                new Menu { Code = "AiAssistant", Title = "AI Copilot", Controller = "AiAssistant", Action = "Index", SortOrder = 16 },
+                new Menu { Code = "Barcodes", Title = "Barcode Print", Controller = "Barcodes", Action = "Index", SortOrder = 17 }
             };
 
             var createdMenuCodes = new List<string>();
@@ -134,7 +135,8 @@ namespace PharmaNova.Data
             await SeedListAsync<Generic>(db,
                 "Paracetamol", "Amoxicillin", "Omeprazole", "Cetirizine", "Ibuprofen");
 
-            await SeedListAsync<PaymentMethod>(db, "Cash", "bKash", "Nagad", "Card");
+            await SeedListAsync<PaymentMethod>(db, "Cash", "bKash", "Nagad", "Card", "SSLCommerz");
+            await EnsureNamesAsync<PaymentMethod>(db, new[] { "SSLCommerz" });
 
             if (!await db.UserInfos.AnyAsync())
             {

@@ -233,7 +233,13 @@ namespace PharmaNova.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int>("StripsPerBox")
+                        .HasColumnType("integer");
+
                     b.Property<int>("UnitId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnitsPerStrip")
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAt")

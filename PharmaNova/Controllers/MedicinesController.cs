@@ -12,10 +12,12 @@ namespace PharmaNova.Controllers
     public class MedicinesController : Controller
     {
         private readonly ApplicationDbContext _db;
+        private readonly ILogger<MedicinesController> _logger;
 
-        public MedicinesController(ApplicationDbContext db)
+        public MedicinesController(ApplicationDbContext db, ILogger<MedicinesController> logger)
         {
             _db = db;
+            _logger = logger;
         }
 
         [HasPermission("Medicines", "View")]
@@ -76,6 +78,8 @@ namespace PharmaNova.Controllers
                 MedicineTypeId = medicine.MedicineTypeId,
                 UnitId = medicine.UnitId,
                 SellingPrice = medicine.SellingPrice,
+                UnitsPerStrip = medicine.UnitsPerStrip <= 0 ? 1 : medicine.UnitsPerStrip,
+                StripsPerBox = medicine.StripsPerBox <= 0 ? 1 : medicine.StripsPerBox,
                 Barcode = medicine.Barcode,
                 IsActive = medicine.IsActive
             };
@@ -103,7 +107,7 @@ namespace PharmaNova.Controllers
 
                 if (await TrySaveAsync())
                 {
-                    TempData["Success"] = "Medicine updated successfully.";
+                    TempData["Success"] = $"Medicine updated (Strip: {medicine.UnitsPerStrip}, Box: {medicine.StripsPerBox}).";
                     return RedirectToAction(nameof(Index));
                 }
             }
@@ -223,6 +227,8 @@ namespace PharmaNova.Controllers
             medicine.Strength = Clean(model.Strength);
             medicine.Barcode = Clean(model.Barcode);
             medicine.SellingPrice = model.SellingPrice!.Value;
+            medicine.UnitsPerStrip = model.UnitsPerStrip < 1 ? 1 : model.UnitsPerStrip;
+            medicine.StripsPerBox = model.StripsPerBox < 1 ? 1 : model.StripsPerBox;
             medicine.IsActive = model.IsActive;
             medicine.CategoryId = model.CategoryId!.Value;
             medicine.MedicineTypeId = model.MedicineTypeId!.Value;
@@ -238,9 +244,10 @@ namespace PharmaNova.Controllers
                 await _db.SaveChangesAsync();
                 return true;
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex)
             {
-                ModelState.AddModelError(string.Empty, "The medicine could not be saved. The barcode may already be in use.");
+                _logger.LogError(ex, "Failed to save medicine.");
+                ModelState.AddModelError(string.Empty, "The medicine could not be saved: " + (ex.InnerException?.Message ?? ex.Message));
                 return false;
             }
         }

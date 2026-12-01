@@ -29,6 +29,7 @@ builder.Services.AddScoped<ISettingService, SettingService>();
 builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<ISaleService, SaleService>();
 builder.Services.AddScoped<IAiAssistantService, AiAssistantService>();
+builder.Services.AddScoped<ISslCommerzService, SslCommerzService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -86,7 +87,6 @@ app.UseStaticFiles(new StaticFileOptions
     ContentTypeProvider = contentTypes,
     OnPrepareResponse = context =>
     {
-        // These files must always be revalidated so installed apps pick up updates.
         var fileName = context.File.Name;
         if (fileName is "service-worker.js" or "manifest.webmanifest" or "offline.html")
         {

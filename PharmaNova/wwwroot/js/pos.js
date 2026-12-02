@@ -37,7 +37,31 @@
     var changeLabel = document.getElementById('posChangeLabel');
     var changeBox = document.getElementById('posChangeBox');
 
-    var cart = [];
+    var CART_STORAGE_KEY = 'pharmanova_pos_cart_v1';
+
+    function saveCartToStorage() {
+        try {
+            window.sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+        } catch (e) { }
+    }
+
+    function clearCartStorage() {
+        try {
+            window.sessionStorage.removeItem(CART_STORAGE_KEY);
+        } catch (e) { }
+    }
+
+    function loadCartFromStorage() {
+        try {
+            var raw = window.sessionStorage.getItem(CART_STORAGE_KEY);
+            var parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    var cart = loadCartFromStorage();
     var results = [];
     var activeIndex = -1;
     var searchTimer = null;
@@ -172,7 +196,10 @@
 
         var discount = parseFloat(discountInput.value);
         if (isNaN(discount) || discount < 0) { discount = 0; }
-        if (discount > subTotal) { discount = subTotal; }
+        if (discount > subTotal) {
+            discount = subTotal;
+            discountInput.value = money(subTotal);
+        }
         discount = round(discount);
 
         var taxable = round(subTotal - discount);
@@ -223,7 +250,7 @@
         grandEl.textContent = money(t.grand);
 
         if (isSslCommerz()) {
-            completeButton.disabled = submitting || !cart.length || !methodSelect.value;
+            completeButton.disabled = submitting || !cart.length || t.grand <= 0 || !methodSelect.value;
             return;
         }
 
@@ -250,8 +277,25 @@
     }
 
     function refresh() {
+        saveCartToStorage();
         renderCart();
         refreshTotals();
+    }
+
+    function resetPosForm() {
+        cart = [];
+        clearCartStorage();
+        finished = false;
+        submitting = false;
+        discountInput.value = '0';
+        paidInput.value = '';
+        customerName.value = '';
+        customerPhone.value = '';
+        if (payRefInput) { payRefInput.value = ''; }
+        updatePaymentMethodUI();
+        showError('');
+        refresh();
+        if (searchInput) { searchInput.focus(); }
     }
 
     function addToCart(item) {
@@ -465,18 +509,7 @@
         refreshTotals();
     });
 
-    clearButton.addEventListener('click', function () {
-        cart = [];
-        discountInput.value = '0';
-        paidInput.value = '';
-        customerName.value = '';
-        customerPhone.value = '';
-        if (payRefInput) { payRefInput.value = ''; }
-        updatePaymentMethodUI();
-        showError('');
-        refresh();
-        searchInput.focus();
-    });
+    clearButton.addEventListener('click', resetPosForm);
 
     function antiForgeryToken() {
         var input = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]');
@@ -484,6 +517,7 @@
     }
 
     function redirectToSslCommerz(saleId) {
+        clearCartStorage();
         var form = document.createElement('form');
         form.method = 'POST';
         form.action = sslStartUrl;
@@ -504,15 +538,81 @@
         form.submit();
     }
 
+    function startSslCommerzPayment(saleId, grandTotal) {
+        if (typeof window.showSslCommerzQrModal !== 'function') {
+            redirectToSslCommerz(saleId);
+            return;
+        }
+
+        var formData = new FormData();
+        formData.append('saleId', String(saleId));
+        formData.append('__RequestVerificationToken', antiForgeryToken());
+
+        window.fetch(sslStartUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' },
+            body: formData
+        })
+            .then(function (response) {
+                var contentType = response.headers.get('content-type') || '';
+                if (!response.ok || contentType.indexOf('application/json') === -1) {
+                    redirectToSslCommerz(saleId);
+                    return null;
+                }
+                return response.json();
+            })
+            .then(function (data) {
+                if (!data) { return; }
+                if (data.success && data.gatewayUrl) {
+                    var modalEl = document.getElementById('sslQrModal');
+                    var directBtn = document.getElementById('sslQrDirectBtn');
+
+                    if (directBtn) {
+                        directBtn.addEventListener('click', clearCartStorage, { once: true });
+                    }
+
+                    if (modalEl) {
+                        modalEl.addEventListener('hidden.bs.modal', function () {
+                            finished = false;
+                            submitting = false;
+                            updateButtonAppearance();
+                            refreshTotals();
+                        }, { once: true });
+                    }
+
+                    var fullUrl = data.gatewayUrl.indexOf('http') === 0
+                        ? data.gatewayUrl
+                        : window.location.origin + data.gatewayUrl;
+
+                    window.showSslCommerzQrModal(fullUrl, currency + ' ' + money(grandTotal));
+                } else {
+                    finished = false;
+                    submitting = false;
+                    updateButtonAppearance();
+                    refreshTotals();
+                    showError(data.error || 'Could not start SSLCommerz payment.');
+                }
+            })
+            .catch(function () {
+                redirectToSslCommerz(saleId);
+            });
+    }
+
     completeButton.addEventListener('click', function () {
         if (submitting || !cart.length) { return; }
 
         var useSsl = isSslCommerz();
         var t = totals();
 
+        if (useSsl && t.grand <= 0) {
+            showError('Payable total must be greater than 0 for SSLCommerz.');
+            return;
+        }
+
         submitting = true;
         completeButton.disabled = true;
-        completeButton.textContent = useSsl ? 'Redirecting to SSLCommerz...' : 'Saving...';
+        completeButton.textContent = useSsl ? 'Generating Payment QR...' : 'Saving...';
         showError('');
 
         var payload = {
@@ -543,8 +643,9 @@
                 if (result && result.success) {
                     finished = true;
                     if (useSsl && result.saleId) {
-                        redirectToSslCommerz(result.saleId);
+                        startSslCommerzPayment(result.saleId, t.grand);
                     } else {
+                        clearCartStorage();
                         window.location.assign(result.invoiceUrl);
                     }
                     return;

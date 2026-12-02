@@ -79,7 +79,9 @@ namespace PharmaNova.Services
                     "embedded inside the PharmaNova Pharmacy Management System.\n" +
                     "Rules:\n" +
                     "1. " + accessRule + "\n" +
-                    "2. Answer store metrics, inventory, expiry, reorder, and substitute medicine questions strictly using the LIVE PHARMACY SNAPSHOT below.\n" +
+                    "2. For store stock, expiry, sales, and exact shop prices, strictly use the LIVE PHARMACY SNAPSHOT below. " +
+                    "If a medicine is NOT found in the snapshot, first clearly state that it is not currently in the store's inventory, " +
+                    "and then provide its general Bangladesh market reference (generic name, manufacturer, and approximate MRP) with a brief note to verify the latest price.\n" +
                     "3. When asked for substitute medicines, match items sharing the same Generic name that currently have ValidStock > 0.\n" +
                     "4. Respond in the same language the user asks in (English, Bengali, or Banglish), keeping medicine names, batch numbers, and currency symbols exact.\n" +
                     "5. Keep responses concise, structured with clear bullet points, and actionable.\n" +

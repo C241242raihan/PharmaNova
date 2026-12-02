@@ -3,9 +3,10 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 1rem;
-    border-bottom: 1px solid #e5e7eb;
+    gap: 0.85rem;
+    padding: 1rem 1.25rem;
+    background-color: #fcfdfe;
+    border-bottom: 1px solid #e2e8f0;
 }
 
 .pn-grid .grid-search {
@@ -16,17 +17,24 @@
 
     .pn-grid .grid-search .form-control {
         padding-right: 4.5rem;
+        background-color: #ffffff;
     }
 
 .pn-grid .grid-search-clear {
     position: absolute;
     top: 50%;
-    right: 0.35rem;
+    right: 0.4rem;
     padding: 0.15rem 0.5rem;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #64748b;
     text-decoration: none;
     transform: translateY(-50%);
 }
+
+    .pn-grid .grid-search-clear:hover {
+        color: #0f4c5c;
+    }
 
 .pn-grid .grid-toolbar-actions {
     display: flex;
@@ -41,48 +49,50 @@
 
 .pn-grid .grid-error {
     margin: 0;
-    padding: 0.7rem 1rem;
-    font-size: 0.9rem;
-    color: #842029;
-    background-color: #f8d7da;
-    border-bottom: 1px solid #f5c2c7;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #991b1b;
+    background-color: #fef2f2;
+    border-bottom: 1px solid #fecaca;
 }
 
 .pn-grid .tabulator {
     border: 0;
     border-radius: 0;
     background-color: transparent;
-    font-size: 0.95rem;
-    color: #1f2933;
+    font-family: inherit;
+    font-size: 0.92rem;
+    color: #0f172a;
 }
 
     .pn-grid .tabulator .tabulator-tableholder {
-        min-height: 9rem;
+        min-height: 10rem;
     }
 
     .pn-grid .tabulator .tabulator-header {
-        background-color: #f9fafb;
-        border-bottom: 1px solid #e5e7eb;
-        color: #6b7280;
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        color: #64748b;
     }
 
         .pn-grid .tabulator .tabulator-header .tabulator-col {
-            background-color: #f9fafb;
+            background-color: #f8fafc;
             border-right: 0;
         }
 
             .pn-grid .tabulator .tabulator-header .tabulator-col.tabulator-sortable:hover {
-                background-color: #f1f3f5 !important;
+                background-color: #f1f5f9 !important;
             }
 
             .pn-grid .tabulator .tabulator-header .tabulator-col .tabulator-col-content {
-                padding: 0.8rem 1rem;
+                padding: 0.85rem 1.1rem;
             }
 
             .pn-grid .tabulator .tabulator-header .tabulator-col .tabulator-col-title {
-                font-size: 0.78rem;
-                font-weight: 600;
-                letter-spacing: 0.04em;
+                font-size: 0.74rem;
+                font-weight: 700;
+                letter-spacing: 0.05em;
                 text-transform: uppercase;
             }
 
@@ -97,27 +107,29 @@
 .pn-grid .tabulator-row,
 .pn-grid .tabulator-row.tabulator-row-even,
 .pn-grid .tabulator-row.tabulator-row-odd {
-    min-height: 3.25rem;
+    min-height: 3.35rem;
     background-color: #ffffff !important;
-    border-bottom: 1px solid #eef0f3;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.12s ease;
 }
 
     .pn-grid .tabulator-row:hover {
-        background-color: #f4f9fa !important;
+        background-color: #f4fafb !important;
     }
 
     .pn-grid .tabulator-row .tabulator-cell {
         display: inline-flex;
         align-items: center;
-        padding: 0.7rem 1rem;
+        padding: 0.75rem 1.1rem;
         border-right: 0;
         white-space: normal;
         word-break: break-word;
         overflow: hidden;
+        font-variant-numeric: tabular-nums;
     }
 
         .pn-grid .tabulator-row .tabulator-cell.cell-muted {
-            color: #6b7280;
+            color: #64748b;
         }
 
         .pn-grid .tabulator-row .tabulator-cell.cell-right,
@@ -136,40 +148,40 @@
         }
 
 .pn-grid .tabulator-placeholder {
-    min-height: 9rem;
+    min-height: 10rem;
 }
 
     .pn-grid .tabulator-placeholder .tabulator-placeholder-contents {
-        font-size: 0.95rem;
-        font-weight: 400;
-        color: #6b7280;
+        font-size: 0.92rem;
+        font-weight: 500;
+        color: #64748b;
     }
 
 .pn-grid .tabulator-alert .tabulator-alert-msg {
-    padding: 0.6rem 1.25rem;
-    font-size: 0.95rem;
-    font-weight: 500;
+    padding: 0.65rem 1.35rem;
+    font-size: 0.9rem;
+    font-weight: 600;
     color: #0f4c5c;
     background-color: #ffffff;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.5rem;
-    box-shadow: 0 4px 14px rgba(16, 24, 40, 0.12);
+    border: 1px solid #e2e8f0;
+    border-radius: 0.6rem;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
 }
 
     .pn-grid .tabulator-alert .tabulator-alert-msg.tabulator-alert-state-error {
-        color: #842029;
-        border-color: #f5c2c7;
+        color: #991b1b;
+        border-color: #fecaca;
     }
 
 .pn-grid .tabulator .tabulator-footer {
-    background-color: #ffffff;
-    border-top: 1px solid #e5e7eb;
-    color: #6b7280;
-    font-weight: 400;
+    background-color: #fcfdfe;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+    font-weight: 500;
 }
 
     .pn-grid .tabulator .tabulator-footer .tabulator-footer-contents {
-        padding: 0.75rem 1rem;
+        padding: 0.8rem 1.25rem;
     }
 
     .pn-grid .tabulator .tabulator-footer .tabulator-paginator {
@@ -178,29 +190,29 @@
         align-items: center;
         justify-content: flex-end;
         gap: 0.35rem;
-        font-size: 0.875rem;
-        color: #6b7280;
+        font-size: 0.85rem;
+        color: #64748b;
     }
 
     .pn-grid .tabulator .tabulator-footer .tabulator-page-counter {
         order: -1;
         margin-right: auto;
-        font-weight: 400;
+        font-weight: 500;
     }
 
     .pn-grid .tabulator .tabulator-footer .tabulator-paginator label {
         margin: 0 0.25rem 0 0.75rem;
-        font-size: 0.875rem;
+        font-size: 0.84rem;
     }
 
     .pn-grid .tabulator .tabulator-footer .tabulator-page-size {
         margin: 0;
-        padding: 0.3rem 0.6rem;
-        font-size: 0.875rem;
-        color: #374151;
+        padding: 0.32rem 0.65rem;
+        font-size: 0.84rem;
+        color: #334155;
         background-color: #ffffff;
-        border: 1px solid #d1d5db;
-        border-radius: 0.375rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.45rem;
     }
 
     .pn-grid .tabulator .tabulator-footer .tabulator-pages {
@@ -211,18 +223,20 @@
 
     .pn-grid .tabulator .tabulator-footer .tabulator-page {
         margin: 0;
-        padding: 0.3rem 0.65rem;
-        font-size: 0.875rem;
-        color: #374151;
+        padding: 0.32rem 0.7rem;
+        font-size: 0.84rem;
+        font-weight: 500;
+        color: #334155;
         background-color: #ffffff;
-        border: 1px solid #d1d5db;
-        border-radius: 0.375rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.45rem;
+        transition: all 0.14s ease;
     }
 
         .pn-grid .tabulator .tabulator-footer .tabulator-page:not(.disabled):hover {
             color: #0f4c5c;
-            background-color: #eef6f8;
-            border-color: #0f4c5c;
+            background-color: #f0fdfa;
+            border-color: #0d9488;
         }
 
         .pn-grid .tabulator .tabulator-footer .tabulator-page.active {
@@ -232,7 +246,7 @@
         }
 
         .pn-grid .tabulator .tabulator-footer .tabulator-page.disabled {
-            opacity: 0.45;
+            opacity: 0.42;
         }
 
 @media (max-width: 575px) {

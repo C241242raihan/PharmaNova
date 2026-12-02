@@ -1,7 +1,7 @@
 ﻿.pos {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 24rem;
-    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr) 25rem;
+    gap: 1.5rem;
     align-items: start;
 }
 
@@ -12,7 +12,7 @@
 
 .pos-side {
     position: sticky;
-    top: 1rem;
+    top: 1.25rem;
 }
 
 @media (max-width: 1199px) {
@@ -26,7 +26,9 @@
 }
 
 .pos-search-wrap {
-    border-bottom: 1px solid #e5e7eb;
+    background-color: #fcfdfe;
+    border-bottom: 1px solid #e2e8f0;
+    border-radius: 0.75rem 0.75rem 0 0;
 }
 
 .pos-search {
@@ -39,13 +41,13 @@
     right: 0;
     left: 0;
     z-index: 1040;
-    max-height: 20rem;
-    margin-top: 0.25rem;
+    max-height: 28rem;
+    margin-top: 0.35rem;
     overflow-y: auto;
     background-color: #ffffff;
-    border: 1px solid #d1d5db;
-    border-radius: 0.5rem;
-    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.14);
+    border: 1px solid #cbd5e1;
+    border-radius: 0.65rem;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
 }
 
     .pos-results[hidden] {
@@ -58,11 +60,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.6rem 0.9rem;
+    padding: 0.7rem 1rem;
     text-align: left;
     background: none;
     border: 0;
-    border-bottom: 1px solid #f1f3f5;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.12s ease;
 }
 
     .pos-result:last-child {
@@ -71,12 +74,12 @@
 
     .pos-result:hover:not([disabled]),
     .pos-result.active {
-        background-color: #eef6f8;
+        background-color: #f0fdfa;
     }
 
     .pos-result.is-out {
         cursor: not-allowed;
-        opacity: 0.6;
+        opacity: 0.62;
     }
 
 .pos-result-main,
@@ -89,32 +92,35 @@
 .pos-result-side {
     flex: 0 0 auto;
     align-items: flex-end;
+    font-variant-numeric: tabular-nums;
 }
 
 .pos-result-name {
     font-weight: 600;
-    color: #1f2933;
+    color: #0f172a;
 }
 
 .pos-result-sub,
 .pos-result-stock,
 .pos-line-sub {
     font-size: 0.8rem;
-    color: #6b7280;
+    color: #64748b;
 }
 
 .pos-result-price {
-    font-weight: 600;
+    font-weight: 700;
     color: #0f4c5c;
 }
 
 .pos-result-empty {
-    padding: 0.85rem 0.9rem;
-    color: #6b7280;
+    padding: 1rem;
+    text-align: center;
+    color: #64748b;
 }
 
 .pos-line-sub {
     display: block;
+    margin-top: 0.1rem;
 }
 
 .pos-qty {
@@ -124,7 +130,9 @@
 }
 
     .pos-qty .form-control {
-        width: 4.25rem;
+        width: 4.1rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
 
 .pos-cart td {
@@ -133,12 +141,15 @@
 
 .pos-heading {
     margin: 0 0 1rem;
+    padding-bottom: 0.65rem;
     font-size: 1.05rem;
-    font-weight: 600;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 1px solid #f1f5f9;
 }
 
 .pos-totals {
-    margin: 0 0 1rem;
+    margin: 0 0 1.1rem;
 }
 
 .pos-total-row {
@@ -146,33 +157,36 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.4rem 0;
+    padding: 0.42rem 0;
 }
 
     .pos-total-row dt {
         font-weight: 500;
-        color: #4b5563;
+        color: #475569;
     }
 
     .pos-total-row dd {
         margin: 0;
         font-weight: 600;
         text-align: right;
+        font-variant-numeric: tabular-nums;
     }
 
 .pos-discount-row dd {
-    width: 9rem;
+    width: 9.25rem;
 }
 
 .pos-grand {
-    margin-top: 0.4rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid #e5e7eb;
+    margin-top: 0.6rem;
+    padding: 0.8rem 1rem;
+    background: linear-gradient(135deg, #f0fdfa 0%, #e6f4f6 100%);
+    border: 1px solid #99f6e4;
+    border-radius: 0.65rem;
 }
 
     .pos-grand dt,
     .pos-grand dd {
-        font-size: 1.35rem;
+        font-size: 1.32rem;
         font-weight: 700;
         color: #0f4c5c;
     }
@@ -181,19 +195,23 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.6rem 0.85rem;
-    background-color: #f4f6f8;
-    border-radius: 0.5rem;
+    padding: 0.65rem 0.9rem;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.55rem;
+    font-variant-numeric: tabular-nums;
 }
 
     .pos-change.is-ok {
-        color: #15803d;
-        background-color: #dcfce7;
+        color: #166534;
+        background-color: #f0fdf4;
+        border-color: #bbf7d0;
     }
 
     .pos-change.is-short {
-        color: #b91c1c;
-        background-color: #fee2e2;
+        color: #991b1b;
+        background-color: #fef2f2;
+        border-color: #fecaca;
     }
 
     .pos-change strong {

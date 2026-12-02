@@ -27,9 +27,14 @@ namespace PharmaNova.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Start(int saleId, CancellationToken cancellationToken)
         {
+            var wantsJson = Request.Headers.Accept.ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+
             var sale = await _db.Sales.FirstOrDefaultAsync(s => s.Id == saleId, cancellationToken);
             if (sale == null)
             {
+                if (wantsJson)
+                    return Json(new { success = false, error = "Invoice not found." });
+
                 TempData["Error"] = "Invoice not found.";
                 return RedirectToAction("Index", "Sales");
             }
@@ -40,9 +45,16 @@ namespace PharmaNova.Controllers
             var result = await _sslCommerz.InitiatePaymentAsync(sale, shop.ShopName, baseUrl, cancellationToken);
             if (!result.Success || string.IsNullOrWhiteSpace(result.GatewayPageUrl))
             {
-                TempData["Error"] = result.Error ?? "Unable to initiate online payment.";
+                var errorMessage = result.Error ?? "Unable to initiate online payment.";
+                if (wantsJson)
+                    return Json(new { success = false, error = errorMessage });
+
+                TempData["Error"] = errorMessage;
                 return RedirectToAction("Invoice", "Sales", new { id = sale.Id });
             }
+
+            if (wantsJson)
+                return Json(new { success = true, gatewayUrl = result.GatewayPageUrl });
 
             return Redirect(result.GatewayPageUrl);
         }

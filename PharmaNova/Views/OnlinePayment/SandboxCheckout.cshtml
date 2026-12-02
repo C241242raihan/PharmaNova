@@ -1,75 +1,532 @@
 ﻿@model PharmaNova.ViewModels.SandboxCheckoutViewModel
 @{
-    ViewData["Title"] = "SSLCommerz Sandbox Checkout";
+    Layout = null;
 }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SSLCommerz Secure Checkout - @Model.ShopName</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <style>
+        body {
+            background: #f1f5f9;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
 
-<div class="container py-3" style="max-width: 540px;">
-    <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
-        <div class="p-4 text-white" style="background: linear-gradient(135deg, #0f4c5c 0%, #1d4ed8 100%);">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <span class="badge bg-warning text-dark fw-semibold mb-1">SSLCOMMERZ SANDBOX</span>
-                    <h4 class="fw-bold mb-0">@Model.ShopName</h4>
-                </div>
-                <div class="text-end">
-                    <div class="small opacity-75">Payable Amount</div>
-                    <div class="fs-3 fw-bold">@Model.Currency@Model.Amount.ToString("N2")</div>
-                </div>
+        .gw-card {
+            width: 100%;
+            max-width: 440px;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+
+        .gw-header {
+            background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%);
+            color: #ffffff;
+            padding: 20px 24px;
+            transition: background 0.25s ease;
+        }
+
+            .gw-header.theme-bkash {
+                background: linear-gradient(135deg, #e2136e 0%, #b80f58 100%);
+            }
+
+            .gw-header.theme-nagad {
+                background: linear-gradient(135deg, #f6921e 0%, #d9480f 100%);
+            }
+
+            .gw-header.theme-card {
+                background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+            }
+
+        .gw-amount-bar {
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 14px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .channel-btn {
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 8px;
+            background: #ffffff;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            width: 100%;
+        }
+
+            .channel-btn:hover {
+                border-color: #94a3b8;
+                transform: translateY(-1px);
+            }
+
+            .channel-btn.active-bkash {
+                border-color: #e2136e;
+                background: #fdf2f8;
+            }
+
+            .channel-btn.active-nagad {
+                border-color: #f6921e;
+                background: #fff7ed;
+            }
+
+            .channel-btn.active-card {
+                border-color: #1d4ed8;
+                background: #eff6ff;
+            }
+
+        .channel-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .otp-hint {
+            background: #fef9c3;
+            border: 1px dashed #eab308;
+            color: #854d0e;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.82rem;
+        }
+
+        .step-pill {
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-bkash {
+            background: #e2136e;
+            border-color: #e2136e;
+            color: #fff;
+        }
+
+            .btn-bkash:hover {
+                background: #c2105e;
+                border-color: #c2105e;
+                color: #fff;
+            }
+
+        .btn-nagad {
+            background: #ea580c;
+            border-color: #ea580c;
+            color: #fff;
+        }
+
+            .btn-nagad:hover {
+                background: #c2410c;
+                border-color: #c2410c;
+                color: #fff;
+            }
+
+        .btn-card {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+            color: #fff;
+        }
+
+            .btn-card:hover {
+                background: #1e40af;
+                border-color: #1e40af;
+                color: #fff;
+            }
+    </style>
+</head>
+<body>
+    <div class="gw-card">
+        <div id="gwHeader" class="gw-header theme-bkash">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold fs-5">SSLCommerz</span>
+                <span id="gwStepBadge" class="step-pill">STEP 1 OF 3</span>
             </div>
-            <div class="small opacity-75 mt-2">
-                Invoice: <strong>@Model.InvoiceNumber</strong> &middot; TXN: <code>@Model.TransactionId</code>
+            <div class="small opacity-75">@Model.ShopName &bull; Invoice #@Model.InvoiceNumber</div>
+        </div>
+
+        <div class="gw-amount-bar">
+            <div>
+                <div class="text-muted small">Payable Amount</div>
+                <div class="fw-bold fs-4 text-dark">@Model.Currency @Model.Amount.ToString("N2")</div>
+            </div>
+            <div class="text-end">
+                <div class="text-muted small">Transaction ID</div>
+                <div class="small fw-semibold text-secondary">@Model.TransactionId</div>
             </div>
         </div>
 
-        <div class="p-4 bg-white">
-            <p class="text-muted small mb-3">Select a payment channel to simulate customer checkout:</p>
+        <div class="p-4">
+            <div class="mb-3">
+                <div class="small fw-semibold text-muted mb-2">Select Payment Method</div>
+                <div class="row g-2">
+                    <div class="col-4">
+                        <button type="button" class="channel-btn active-bkash" data-channel="bKash">
+                            <div class="fw-bold small"><span class="channel-dot" style="background:#e2136e;"></span>bKash</div>
+                            <div class="text-muted" style="font-size:11px;">Mobile Wallet</div>
+                        </button>
+                    </div>
+                    <div class="col-4">
+                        <button type="button" class="channel-btn" data-channel="Nagad">
+                            <div class="fw-bold small"><span class="channel-dot" style="background:#f6921e;"></span>Nagad</div>
+                            <div class="text-muted" style="font-size:11px;">Mobile Wallet</div>
+                        </button>
+                    </div>
+                    <div class="col-4">
+                        <button type="button" class="channel-btn" data-channel="Card">
+                            <div class="fw-bold small"><span class="channel-dot" style="background:#1d4ed8;"></span>Card</div>
+                            <div class="text-muted" style="font-size:11px;">VISA / MC</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
 
-            <form asp-action="Success" method="post">
-                <input type="hidden" name="saleId" value="@Model.SaleId" />
-                <input type="hidden" name="tranId" value="@Model.TransactionId" />
-                <input type="hidden" name="val_id" value="VAL-@DateTime.UtcNow.ToString("yyyyMMddHHmmss")" />
+            <div id="gwError" class="alert alert-danger py-2 small d-none"></div>
 
-                <div class="d-grid gap-2 mb-4">
-                    <label class="border rounded-3 p-3 d-flex align-items-center justify-content-between" style="cursor: pointer;">
-                        <div class="d-flex align-items-center gap-2">
-                            <input class="form-check-input mt-0" type="radio" name="card_type" value="bKash-MobileBanking" checked />
-                            <span class="fw-semibold">bKash Mobile Banking</span>
-                        </div>
-                        <span class="badge bg-danger-subtle text-danger">MFS</span>
-                    </label>
-
-                    <label class="border rounded-3 p-3 d-flex align-items-center justify-content-between" style="cursor: pointer;">
-                        <div class="d-flex align-items-center gap-2">
-                            <input class="form-check-input mt-0" type="radio" name="card_type" value="Nagad-MobileBanking" />
-                            <span class="fw-semibold">Nagad Digital Payment</span>
-                        </div>
-                        <span class="badge bg-warning-subtle text-warning-emphasis">MFS</span>
-                    </label>
-
-                    <label class="border rounded-3 p-3 d-flex align-items-center justify-content-between" style="cursor: pointer;">
-                        <div class="d-flex align-items-center gap-2">
-                            <input class="form-check-input mt-0" type="radio" name="card_type" value="VISA-Card" />
-                            <span class="fw-semibold">VISA / MasterCard / DBBL Nexus</span>
-                        </div>
-                        <span class="badge bg-primary-subtle text-primary">CARD</span>
-                    </label>
+            <!-- MFS Flow (bKash / Nagad) -->
+            <div id="mfsFlow">
+                <div id="mfsStep1">
+                    <label for="mfsPhone" id="mfsPhoneLabel" class="form-label small fw-semibold">Your bKash Account Number</label>
+                    <input type="tel" id="mfsPhone" class="form-control form-control-lg mb-2" maxlength="11"
+                           value="@(string.IsNullOrWhiteSpace(Model.CustomerPhone) ? "" : Model.CustomerPhone)"
+                           placeholder="01XXXXXXXXX" />
+                    <div class="small text-muted mb-3">By clicking Proceed, a 6-digit verification code will be sent to this number.</div>
+                    <button type="button" id="mfsToOtpBtn" class="btn btn-bkash w-100 py-2 fw-semibold">Proceed</button>
                 </div>
 
-                <div class="d-grid gap-2">
-                    <button type="submit" class="btn btn-success btn-lg fw-semibold">
-                        Confirm &amp; Pay @Model.Currency@Model.Amount.ToString("N2")
-                    </button>
+                <div id="mfsStep2" class="d-none">
+                    <div class="otp-hint mb-3">
+                        Verification code sent to <strong id="otpPhoneDisplay"></strong>. Demo OTP: <strong id="demoOtpCode">482916</strong>
+                    </div>
+                    <label for="mfsOtp" class="form-label small fw-semibold">Enter 6-Digit Verification Code (OTP)</label>
+                    <input type="text" id="mfsOtp" class="form-control form-control-lg text-center fw-bold mb-3" maxlength="6" placeholder="------" />
+                    <div class="d-flex gap-2">
+                        <button type="button" id="mfsBack1Btn" class="btn btn-outline-secondary w-25">Back</button>
+                        <button type="button" id="mfsToPinBtn" class="btn btn-bkash w-75 py-2 fw-semibold">Verify OTP</button>
+                    </div>
                 </div>
-            </form>
 
-            <div class="d-flex justify-content-between mt-3 pt-3 border-top">
-                <a asp-action="Fail" asp-route-saleId="@Model.SaleId" asp-route-tranId="@Model.TransactionId" class="btn btn-outline-danger btn-sm">
-                    Simulate Failed Payment
-                </a>
-                <a asp-action="Cancel" asp-route-saleId="@Model.SaleId" asp-route-tranId="@Model.TransactionId" class="btn btn-outline-secondary btn-sm">
-                    Cancel &amp; Return
-                </a>
+                <div id="mfsStep3" class="d-none">
+                    <label for="mfsPin" id="mfsPinLabel" class="form-label small fw-semibold">Enter bKash PIN</label>
+                    <input type="password" id="mfsPin" class="form-control form-control-lg text-center fw-bold mb-3" maxlength="5" placeholder="•••••" />
+                    <div class="d-flex gap-2">
+                        <button type="button" id="mfsBack2Btn" class="btn btn-outline-secondary w-25">Back</button>
+                        <button type="button" id="mfsConfirmBtn" class="btn btn-bkash w-75 py-2 fw-semibold">
+                            Confirm Payment (@Model.Currency @Model.Amount.ToString("N2"))
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Flow (VISA / MasterCard) -->
+            <div id="cardFlow" class="d-none">
+                <div id="cardStep1">
+                    <div class="mb-2">
+                        <label for="cardNumber" class="form-label small fw-semibold">Card Number</label>
+                        <input type="text" id="cardNumber" class="form-control" maxlength="19" placeholder="4532 1100 8821 4490" />
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label for="cardExpiry" class="form-label small fw-semibold">Expiry (MM/YY)</label>
+                            <input type="text" id="cardExpiry" class="form-control" maxlength="5" placeholder="12/28" />
+                        </div>
+                        <div class="col-6">
+                            <label for="cardCvv" class="form-label small fw-semibold">CVV / CVC</label>
+                            <input type="password" id="cardCvv" class="form-control" maxlength="4" placeholder="123" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="cardHolder" class="form-label small fw-semibold">Cardholder Name</label>
+                        <input type="text" id="cardHolder" class="form-control"
+                               value="@(string.IsNullOrWhiteSpace(Model.CustomerName) ? "" : Model.CustomerName)"
+                               placeholder="NAME ON CARD" />
+                    </div>
+                    <button type="button" id="cardToOtpBtn" class="btn btn-card w-100 py-2 fw-semibold">Continue to 3D-Secure OTP</button>
+                </div>
+
+                <div id="cardStep2" class="d-none">
+                    <div class="otp-hint mb-3">
+                        Bank 3D-Secure OTP sent to your registered phone. Demo OTP: <strong id="demoCardOtp">739204</strong>
+                    </div>
+                    <label for="cardOtp" class="form-label small fw-semibold">Enter Bank OTP</label>
+                    <input type="text" id="cardOtp" class="form-control form-control-lg text-center fw-bold mb-3" maxlength="6" placeholder="------" />
+                    <div class="d-flex gap-2">
+                        <button type="button" id="cardBackBtn" class="btn btn-outline-secondary w-25">Back</button>
+                        <button type="button" id="cardConfirmBtn" class="btn btn-card w-75 py-2 fw-semibold">
+                            Authorize @Model.Currency @Model.Amount.ToString("N2")
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Processing State -->
+            <div id="processingState" class="text-center py-4 d-none">
+                <div class="spinner-border text-success mb-3" role="status"></div>
+                <div class="fw-semibold">Verifying transaction with gateway...</div>
+                <div class="small text-muted">Please do not close this window.</div>
+            </div>
+
+            <hr class="my-3" />
+            <div class="d-flex justify-content-between align-items-center">
+                <a href="@Url.Action("Fail", "OnlinePayment", new { saleId = Model.SaleId, tranId = Model.TransactionId })"
+                   class="btn btn-link btn-sm text-danger text-decoration-none p-0">Simulate Failed</a>
+                <a href="@Url.Action("Cancel", "OnlinePayment", new { saleId = Model.SaleId, tranId = Model.TransactionId })"
+                   class="btn btn-outline-secondary btn-sm">Cancel Payment</a>
             </div>
         </div>
     </div>
-</div>
+
+    <form id="successForm" method="post" action="@Url.Action("Success", "OnlinePayment")">
+        <input type="hidden" name="saleId" value="@Model.SaleId" />
+        <input type="hidden" name="tranId" value="@Model.TransactionId" />
+        <input type="hidden" name="val_id" id="hiddenValId" value="" />
+        <input type="hidden" name="card_type" id="hiddenCardType" value="bKash" />
+    </form>
+
+    <script>
+        (function () {
+            var currentChannel = 'bKash';
+            var generatedOtp = '482916';
+
+            var header = document.getElementById('gwHeader');
+            var stepBadge = document.getElementById('gwStepBadge');
+            var errorBox = document.getElementById('gwError');
+
+            var mfsFlow = document.getElementById('mfsFlow');
+            var mfsStep1 = document.getElementById('mfsStep1');
+            var mfsStep2 = document.getElementById('mfsStep2');
+            var mfsStep3 = document.getElementById('mfsStep3');
+            var mfsPhone = document.getElementById('mfsPhone');
+            var mfsPhoneLabel = document.getElementById('mfsPhoneLabel');
+            var mfsPinLabel = document.getElementById('mfsPinLabel');
+            var mfsOtp = document.getElementById('mfsOtp');
+            var mfsPin = document.getElementById('mfsPin');
+            var otpPhoneDisplay = document.getElementById('otpPhoneDisplay');
+            var demoOtpCode = document.getElementById('demoOtpCode');
+
+            var cardFlow = document.getElementById('cardFlow');
+            var cardStep1 = document.getElementById('cardStep1');
+            var cardStep2 = document.getElementById('cardStep2');
+            var cardNumber = document.getElementById('cardNumber');
+            var cardExpiry = document.getElementById('cardExpiry');
+            var cardCvv = document.getElementById('cardCvv');
+            var cardHolder = document.getElementById('cardHolder');
+            var cardOtp = document.getElementById('cardOtp');
+            var demoCardOtp = document.getElementById('demoCardOtp');
+
+            var processingState = document.getElementById('processingState');
+
+            function showError(msg) {
+                if (!msg) {
+                    errorBox.classList.add('d-none');
+                    errorBox.textContent = '';
+                    return;
+                }
+                errorBox.textContent = msg;
+                errorBox.classList.remove('d-none');
+            }
+
+            function randomOtp() {
+                return String(Math.floor(100000 + Math.random() * 900000));
+            }
+
+            function randomRef(prefix) {
+                var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                var out = prefix;
+                for (var i = 0; i < 8; i++) {
+                    out += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return out;
+            }
+
+            function setButtonTheme(themeClass) {
+                ['mfsToOtpBtn', 'mfsToPinBtn', 'mfsConfirmBtn'].forEach(function (id) {
+                    var el = document.getElementById(id);
+                    el.classList.remove('btn-bkash', 'btn-nagad');
+                    el.classList.add(themeClass);
+                });
+            }
+
+            function switchChannel(channel) {
+                currentChannel = channel;
+                showError('');
+
+                document.querySelectorAll('.channel-btn').forEach(function (btn) {
+                    btn.classList.remove('active-bkash', 'active-nagad', 'active-card');
+                    if (btn.getAttribute('data-channel') === channel) {
+                        btn.classList.add(channel === 'bKash' ? 'active-bkash' : (channel === 'Nagad' ? 'active-nagad' : 'active-card'));
+                    }
+                });
+
+                header.classList.remove('theme-bkash', 'theme-nagad', 'theme-card');
+
+                if (channel === 'Card') {
+                    header.classList.add('theme-card');
+                    mfsFlow.classList.add('d-none');
+                    cardFlow.classList.remove('d-none');
+                    cardStep1.classList.remove('d-none');
+                    cardStep2.classList.add('d-none');
+                    stepBadge.textContent = 'STEP 1 OF 2';
+                } else {
+                    header.classList.add(channel === 'bKash' ? 'theme-bkash' : 'theme-nagad');
+                    setButtonTheme(channel === 'bKash' ? 'btn-bkash' : 'btn-nagad');
+                    mfsPhoneLabel.textContent = 'Your ' + channel + ' Account Number';
+                    mfsPinLabel.textContent = 'Enter ' + channel + ' PIN';
+                    cardFlow.classList.add('d-none');
+                    mfsFlow.classList.remove('d-none');
+                    mfsStep1.classList.remove('d-none');
+                    mfsStep2.classList.add('d-none');
+                    mfsStep3.classList.add('d-none');
+                    stepBadge.textContent = 'STEP 1 OF 3';
+                }
+            }
+
+            document.querySelectorAll('.channel-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    switchChannel(btn.getAttribute('data-channel'));
+                });
+            });
+
+            document.getElementById('mfsToOtpBtn').addEventListener('click', function () {
+                var phone = mfsPhone.value.replace(/\D/g, '');
+                if (!/^01[3-9]\d{8}$/.test(phone)) {
+                    showError('Please enter a valid 11-digit Bangladesh mobile number (e.g. 017XXXXXXXX).');
+                    return;
+                }
+                showError('');
+                generatedOtp = randomOtp();
+                otpPhoneDisplay.textContent = phone;
+                demoOtpCode.textContent = generatedOtp;
+                mfsOtp.value = '';
+                mfsStep1.classList.add('d-none');
+                mfsStep2.classList.remove('d-none');
+                stepBadge.textContent = 'STEP 2 OF 3';
+                mfsOtp.focus();
+            });
+
+            document.getElementById('mfsBack1Btn').addEventListener('click', function () {
+                showError('');
+                mfsStep2.classList.add('d-none');
+                mfsStep1.classList.remove('d-none');
+                stepBadge.textContent = 'STEP 1 OF 3';
+            });
+
+            document.getElementById('mfsToPinBtn').addEventListener('click', function () {
+                if (mfsOtp.value.trim() !== generatedOtp) {
+                    showError('Invalid OTP. Enter the 6-digit code shown above (' + generatedOtp + ').');
+                    return;
+                }
+                showError('');
+                mfsPin.value = '';
+                mfsStep2.classList.add('d-none');
+                mfsStep3.classList.remove('d-none');
+                stepBadge.textContent = 'STEP 3 OF 3';
+                mfsPin.focus();
+            });
+
+            document.getElementById('mfsBack2Btn').addEventListener('click', function () {
+                showError('');
+                mfsStep3.classList.add('d-none');
+                mfsStep2.classList.remove('d-none');
+                stepBadge.textContent = 'STEP 2 OF 3';
+            });
+
+            function submitSuccess(channelLabel, refPrefix) {
+                showError('');
+                mfsFlow.classList.add('d-none');
+                cardFlow.classList.add('d-none');
+                processingState.classList.remove('d-none');
+                stepBadge.textContent = 'VERIFYING';
+
+                document.getElementById('hiddenCardType').value = channelLabel;
+                document.getElementById('hiddenValId').value = randomRef(refPrefix);
+
+                setTimeout(function () {
+                    document.getElementById('successForm').submit();
+                }, 900);
+            }
+
+            document.getElementById('mfsConfirmBtn').addEventListener('click', function () {
+                var pin = mfsPin.value.trim();
+                if (pin.length < 4) {
+                    showError('Please enter your 4 or 5 digit ' + currentChannel + ' PIN.');
+                    return;
+                }
+                submitSuccess(currentChannel, currentChannel === 'bKash' ? 'BK' : 'NG');
+            });
+
+            cardNumber.addEventListener('input', function () {
+                var digits = cardNumber.value.replace(/\D/g, '').slice(0, 16);
+                cardNumber.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+            });
+
+            cardExpiry.addEventListener('input', function () {
+                var digits = cardExpiry.value.replace(/\D/g, '').slice(0, 4);
+                cardExpiry.value = digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits;
+            });
+
+            document.getElementById('cardToOtpBtn').addEventListener('click', function () {
+                var digits = cardNumber.value.replace(/\D/g, '');
+                if (digits.length < 13) {
+                    showError('Please enter a valid card number (16 digits).');
+                    return;
+                }
+                if (!/^\d{2}\/\d{2}$/.test(cardExpiry.value.trim())) {
+                    showError('Please enter card expiry in MM/YY format.');
+                    return;
+                }
+                if (cardCvv.value.replace(/\D/g, '').length < 3) {
+                    showError('Please enter a valid 3 or 4 digit CVV.');
+                    return;
+                }
+                if (!cardHolder.value.trim()) {
+                    showError('Please enter the cardholder name.');
+                    return;
+                }
+                showError('');
+                generatedOtp = randomOtp();
+                demoCardOtp.textContent = generatedOtp;
+                cardOtp.value = '';
+                cardStep1.classList.add('d-none');
+                cardStep2.classList.remove('d-none');
+                stepBadge.textContent = 'STEP 2 OF 2';
+                cardOtp.focus();
+            });
+
+            document.getElementById('cardBackBtn').addEventListener('click', function () {
+                showError('');
+                cardStep2.classList.add('d-none');
+                cardStep1.classList.remove('d-none');
+                stepBadge.textContent = 'STEP 1 OF 2';
+            });
+
+            document.getElementById('cardConfirmBtn').addEventListener('click', function () {
+                if (cardOtp.value.trim() !== generatedOtp) {
+                    showError('Invalid Bank OTP. Enter ' + generatedOtp + ' to authorize.');
+                    return;
+                }
+                var firstDigit = cardNumber.value.replace(/\D/g, '').charAt(0);
+                var brand = firstDigit === '5' ? 'MasterCard' : 'VISA';
+                submitSuccess(brand + ' Card', 'CD');
+            });
+        })();
+    </script>
+</body>
+</html>

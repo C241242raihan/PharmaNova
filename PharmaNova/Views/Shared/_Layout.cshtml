@@ -8,6 +8,11 @@
         "Sales", "SalesHistory"
     };
 
+    var aiCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "AiAssistant"
+    };
+
     var masterSetupCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "Categories", "MedicineTypes", "Units", "Generics", "Manufacturers", "PaymentMethods"
@@ -18,13 +23,16 @@
         "Settings", "Roles", "Users", "Permissions"
     };
 
+    var aiMenus = access?.VisibleMenus.Where(m => aiCodes.Contains(m.Code)).ToList() ?? new();
     var operationMenus = access?.VisibleMenus.Where(m => operationCodes.Contains(m.Code)).ToList() ?? new();
     var masterSetupMenus = access?.VisibleMenus.Where(m => masterSetupCodes.Contains(m.Code)).ToList() ?? new();
     var adminMenus = access?.VisibleMenus.Where(m => adminCodes.Contains(m.Code)).ToList() ?? new();
     var inventoryMenus = access?.VisibleMenus
-        .Where(m => !operationCodes.Contains(m.Code) && !masterSetupCodes.Contains(m.Code) && !adminCodes.Contains(m.Code))
+        .Where(m => !aiCodes.Contains(m.Code) && !operationCodes.Contains(m.Code) && !masterSetupCodes.Contains(m.Code) && !adminCodes.Contains(m.Code))
         .ToList() ?? new();
 
+    var hasAiAccess = aiMenus.Count > 0;
+    var isOnAiPage = string.Equals(currentController, "AiAssistant", StringComparison.OrdinalIgnoreCase);
     var isMasterSetupActive = masterSetupMenus.Any(m => string.Equals(currentController, m.Controller, StringComparison.OrdinalIgnoreCase));
     var isAdminActive = adminMenus.Any(m => string.Equals(currentController, m.Controller, StringComparison.OrdinalIgnoreCase));
 
@@ -39,7 +47,7 @@
         "aiassistant" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z'/></svg>",
         "barcodes" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14'/></svg>",
         "master" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><rect x='3' y='3' width='7' height='7'/><rect x='14' y='3' width='7' height='7'/><rect x='14' y='14' width='7' height='7'/><rect x='3' y='14' width='7' height='7'/></svg>",
-        "admin" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>",
+        "admin" => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>",
         _ => "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='4'/></svg>"
     };
 }
@@ -58,10 +66,156 @@
     <link rel="manifest" href="~/manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="~/icons/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/pwa.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/select-search.css" asp-append-version="true" />
+    <style>
+        .sidebar-ai-link {
+            background: linear-gradient(135deg, rgba(20, 184, 166, 0.2), rgba(14, 116, 144, 0.28));
+            border: 1px solid rgba(94, 234, 212, 0.28);
+            color: #ffffff !important;
+        }
+
+            .sidebar-ai-link:hover, .sidebar-ai-link.active {
+                background: linear-gradient(135deg, #0d9488, #0f766e);
+                border-color: rgba(94, 234, 212, 0.65);
+                box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3);
+            }
+
+        .sidebar-ai-badge {
+            margin-left: auto;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            padding: 0.16rem 0.48rem;
+            border-radius: 999px;
+            background-color: rgba(204, 251, 241, 0.95);
+            color: #0f4c5c;
+        }
+
+        .ai-fab {
+            position: fixed;
+            right: 1.5rem;
+            bottom: 1.5rem;
+            z-index: 1045;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding: 0.72rem 1.2rem;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            background: linear-gradient(135deg, #0f4c5c 0%, #0d9488 100%);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.88rem;
+            letter-spacing: 0.01em;
+            box-shadow: 0 10px 26px rgba(15, 76, 92, 0.32);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+            .ai-fab:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 14px 32px rgba(13, 148, 136, 0.4);
+                color: #ffffff;
+            }
+
+        .ai-fab-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #5eead4;
+            box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.28);
+        }
+
+        .ai-drawer-box {
+            position: fixed;
+            right: 1.5rem;
+            bottom: 5.1rem;
+            z-index: 1046;
+            width: 390px;
+            max-width: calc(100vw - 2rem);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 24px 50px rgba(15, 23, 42, 0.18);
+            overflow: hidden;
+        }
+
+        .ai-drawer-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.9rem 1.1rem;
+            background: linear-gradient(135deg, #0b3b49, #0d9488);
+            color: #ffffff;
+        }
+
+        .ai-drawer-messages {
+            height: 300px;
+            overflow-y: auto;
+            padding: 1rem;
+            background-color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .ai-msg {
+            max-width: 86%;
+            padding: 0.6rem 0.85rem;
+            border-radius: 0.85rem;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        .ai-msg-user {
+            align-self: flex-end;
+            background-color: #0f4c5c;
+            color: #ffffff;
+            border-bottom-right-radius: 0.25rem;
+        }
+
+        .ai-msg-bot {
+            align-self: flex-start;
+            background-color: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-bottom-left-radius: 0.25rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        .ai-quick-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            padding: 0.6rem 0.85rem;
+            background: #ffffff;
+            border-top: 1px solid #eef2f6;
+        }
+
+        .ai-chip {
+            font-size: 0.74rem;
+            font-weight: 500;
+            padding: 0.24rem 0.65rem;
+            border-radius: 999px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #0f4c5c;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+            .ai-chip:hover {
+                background: #f0fdfa;
+                border-color: #0d9488;
+                color: #0f766e;
+            }
+    </style>
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
@@ -77,7 +231,7 @@
                     </span>
                     <span>
                         <span class="sidebar-brand-name">PharmaNova</span>
-                        <span class="sidebar-brand-sub">Pharmacy ERP &amp; POS</span>
+                        <span class="sidebar-brand-sub">AI-Powered Pharmacy ERP</span>
                     </span>
                 </a>
 
@@ -89,6 +243,21 @@
                         <span class="sidebar-link-icon">@Html.Raw(RenderIcon("home"))</span>
                         <span>Home</span>
                     </a>
+
+                    @if (aiMenus.Count > 0)
+                    {
+                        <div class="sidebar-label mt-3">AI Intelligence</div>
+                        @foreach (var menu in aiMenus)
+                        {
+                            var isActive = string.Equals(currentController, menu.Controller, StringComparison.OrdinalIgnoreCase);
+                            <a class="sidebar-link sidebar-ai-link @(isActive ? "active" : "")"
+                               asp-controller="@menu.Controller" asp-action="@menu.Action">
+                                <span class="sidebar-link-icon">@Html.Raw(RenderIcon(menu.Code))</span>
+                                <span>@menu.Title</span>
+                                <span class="sidebar-ai-badge">AGENT</span>
+                            </a>
+                        }
+                    }
 
                     @if (operationMenus.Count > 0)
                     {
@@ -175,13 +344,18 @@
                 </nav>
 
                 <div class="sidebar-user">
-                    <div class="sidebar-user-name">@access.FullName</div>
-                    <div class="sidebar-user-role">@access.RoleName</div>
+                    <div class="sidebar-user-meta">
+                        <span class="sidebar-user-avatar">@(string.IsNullOrWhiteSpace(access.FullName) ? "U" : access.FullName.Substring(0, 1).ToUpperInvariant())</span>
+                        <div class="min-w-0">
+                            <div class="sidebar-user-name text-truncate">@access.FullName</div>
+                            <div class="sidebar-user-role text-truncate">@access.RoleName</div>
+                        </div>
+                    </div>
                     <button type="button" class="btn btn-sm btn-warning sidebar-install d-none" data-pwa-install>Install app</button>
                     <div class="sidebar-user-actions">
-                        <a class="btn btn-sm btn-outline-light" asp-controller="Account" asp-action="ChangePassword">Change Password</a>
-                        <form asp-controller="Account" asp-action="Logout" method="post">
-                            <button type="submit" class="btn btn-sm btn-light">Logout</button>
+                        <a class="btn btn-sm btn-outline-light flex-grow-1" asp-controller="Account" asp-action="ChangePassword">Password</a>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="flex-grow-1">
+                            <button type="submit" class="btn btn-sm btn-light w-100 fw-semibold">Logout</button>
                         </form>
                     </div>
                 </div>
@@ -218,10 +392,43 @@
             </main>
 
             <footer class="app-footer">
-                <div class="app-footer-inner">&copy; @DateTime.Now.Year PharmaNova &bull; Pharmacy Management System</div>
+                <div class="app-footer-inner">&copy; @DateTime.Now.Year PharmaNova &bull; Intelligent Pharmacy Management</div>
             </footer>
         </div>
     </div>
+
+    @if (access != null && hasAiAccess && !isOnAiPage)
+    {
+        <button type="button" class="ai-fab" id="globalAiFab" aria-label="Open PharmaNova AI Agent">
+            <span class="ai-fab-dot"></span>
+            <span>Ask AI Agent</span>
+        </button>
+
+        <div class="ai-drawer-box" id="globalAiDrawer" hidden>
+            <div class="ai-drawer-head">
+                <div>
+                    <div class="fw-bold small">PharmaNova AI Agent</div>
+                    <div style="font-size: 0.72rem; opacity: 0.85;">Live Pharmacy Context &bull; Gemini Powered</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a asp-controller="AiAssistant" asp-action="Index" class="btn btn-sm btn-light py-0 px-2 fw-semibold" style="font-size: 0.72rem;">Full View</a>
+                    <button type="button" class="btn-close btn-close-white btn-sm" id="globalAiClose" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="ai-drawer-messages" id="globalAiMessages">
+                <div class="ai-msg ai-msg-bot">Assalamu Alaikum! I am your PharmaNova AI Agent. Ask me about stock alerts, expiry risks, or substitute medicines.</div>
+            </div>
+            <div class="ai-quick-chips">
+                <button type="button" class="ai-chip" data-ai-prompt="Which medicines are low or out of stock right now?">Low Stock</button>
+                <button type="button" class="ai-chip" data-ai-prompt="Which batches are expiring soon?">Expiry Risk</button>
+                <button type="button" class="ai-chip" data-ai-prompt="Suggest in-stock generic substitutes for Napa">Substitutes</button>
+            </div>
+            <form id="globalAiForm" class="p-2 bg-white border-top d-flex gap-2">
+                <input type="text" id="globalAiInput" class="form-control form-control-sm" placeholder="Ask AI Agent anything..." autocomplete="off" />
+                <button type="submit" id="globalAiSend" class="btn btn-sm btn-primary px-3">Send</button>
+            </form>
+        </div>
+    }
 
     @if (access != null)
     {
@@ -250,6 +457,91 @@
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/pwa.js" asp-append-version="true"></script>
     <script src="~/js/sidebar.js" asp-append-version="true"></script>
+    @if (access != null && hasAiAccess && !isOnAiPage)
+    {
+        <script>
+            // @@ts-nocheck
+            (function () {
+                var fab = document.getElementById('globalAiFab');
+                var drawer = document.getElementById('globalAiDrawer');
+                var closeBtn = document.getElementById('globalAiClose');
+                var form = document.getElementById('globalAiForm');
+                var input = document.getElementById('globalAiInput');
+                var msgBox = document.getElementById('globalAiMessages');
+                var sendBtn = document.getElementById('globalAiSend');
+                if (!fab || !drawer) return;
+
+                var history = [];
+
+                function appendMsg(role, text) {
+                    var div = document.createElement('div');
+                    div.className = 'ai-msg ' + (role === 'user' ? 'ai-msg-user' : 'ai-msg-bot');
+                    div.textContent = text;
+                    msgBox.appendChild(div);
+                    msgBox.scrollTop = msgBox.scrollHeight;
+                    return div;
+                }
+
+                function sendPrompt(text) {
+                    var clean = (text || '').trim();
+                    if (!clean) return;
+
+                    appendMsg('user', clean);
+                    input.value = '';
+                    sendBtn.disabled = true;
+                    var thinking = appendMsg('model', 'Thinking...');
+
+                    var tokenEl = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]');
+                    fetch('@Url.Action("Ask", "AiAssistant")', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'RequestVerificationToken': tokenEl ? tokenEl.value : ''
+                        },
+                        body: JSON.stringify({ message: clean, history: history.slice(-6) })
+                    })
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            var reply = (data && data.success) ? data.reply : ((data && data.error) || 'Could not reach AI Agent.');
+                            thinking.textContent = reply;
+                            if (data && data.success) {
+                                history.push({ role: 'user', text: clean });
+                                history.push({ role: 'model', text: reply });
+                            }
+                        })
+                        .catch(function () {
+                            thinking.textContent = 'Connection error while contacting AI Agent.';
+                        })
+                        .finally(function () {
+                            sendBtn.disabled = false;
+                            msgBox.scrollTop = msgBox.scrollHeight;
+                        });
+                }
+
+                fab.addEventListener('click', function () {
+                    drawer.hidden = !drawer.hidden;
+                    if (!drawer.hidden) input.focus();
+                });
+
+                closeBtn.addEventListener('click', function () {
+                    drawer.hidden = true;
+                });
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    sendPrompt(input.value);
+                });
+
+                document.querySelectorAll('[data-ai-prompt]').forEach(function (chip) {
+                    chip.addEventListener('click', function () {
+                        sendPrompt(chip.getAttribute('data-ai-prompt'));
+                    });
+                });
+            })();
+        </script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

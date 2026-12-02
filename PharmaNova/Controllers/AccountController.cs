@@ -1,4 +1,6 @@
 ﻿using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -14,11 +16,13 @@ namespace PharmaNova.Controllers
     public class AccountController : Controller
     {
         private readonly ApplicationDbContext _db;
+        private readonly IConfiguration _configuration;
         private readonly PasswordHasher<UserInfo> _hasher = new();
 
-        public AccountController(ApplicationDbContext db)
+        public AccountController(ApplicationDbContext db, IConfiguration configuration)
         {
             _db = db;
+            _configuration = configuration;
         }
 
         [AllowAnonymous]
@@ -96,6 +100,54 @@ namespace PharmaNova.Controllers
             return RedirectToAction("Index", "Home");
         }
 
+        [AllowAnonymous]
+        [HttpGet]
+        public IActionResult ForgotPassword()
+        {
+            if (User.Identity?.IsAuthenticated == true)
+                return RedirectToAction("Index", "Home");
+
+            return View(new ForgotPasswordViewModel());
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var configuredKey = _configuration["Security:AdminRecoveryKey"]?.Trim();
+            if (string.IsNullOrWhiteSpace(configuredKey))
+            {
+                ModelState.AddModelError(string.Empty, "Master recovery key is not configured on the server. Set Security:AdminRecoveryKey in appsettings.json or user secrets.");
+                return View(model);
+            }
+
+            var username = model.Username.Trim();
+            var user = await _db.UserInfos
+                .Include(u => u.UserRole)
+                .FirstOrDefaultAsync(u => u.Username.ToLower() == username.ToLower());
+
+            if (!KeysMatch(configuredKey, model.RecoveryKey.Trim()) ||
+                user == null ||
+                !user.IsActive ||
+                user.UserRole == null ||
+                !user.UserRole.IsActive ||
+                !user.UserRole.IsSystem)
+            {
+                ModelState.AddModelError(string.Empty, "Invalid administrator username or master recovery key.");
+                return View(model);
+            }
+
+            user.PasswordHash = _hasher.HashPassword(user, model.NewPassword);
+            await _db.SaveChangesAsync();
+
+            TempData["Success"] = "Administrator password reset successfully. Please sign in with your new password.";
+            return RedirectToAction(nameof(Login));
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
@@ -143,6 +195,13 @@ namespace PharmaNova.Controllers
         public IActionResult AccessDenied()
         {
             return View();
+        }
+
+        private static bool KeysMatch(string expected, string provided)
+        {
+            var expectedBytes = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
+            var providedBytes = SHA256.HashData(Encoding.UTF8.GetBytes(provided));
+            return CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
         }
     }
 }

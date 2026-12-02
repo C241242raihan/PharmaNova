@@ -37,7 +37,6 @@ namespace PharmaNova.Services
             var storeId = _configuration["SslCommerz:StoreId"];
             var storePass = _configuration["SslCommerz:StorePassword"];
 
-            // If real SSLCommerz Sandbox credentials are configured in User Secrets, call the official Sandbox API
             if (!string.IsNullOrWhiteSpace(storeId) && !string.IsNullOrWhiteSpace(storePass))
             {
                 try
@@ -100,7 +99,6 @@ namespace PharmaNova.Services
                 }
             }
 
-            // Built-in interactive SSLCommerz Sandbox Checkout page (always works offline or without credentials)
             return new SslCommerzInitResult
             {
                 Success = true,
